@@ -268,7 +268,7 @@ drawRows = function(settings, revealSelected)
             contentHeight = contentHeight + 18
             artefactHeaderAdded = true
         end
-        contentHeight = contentHeight + resourceRow.getHeight(entry.item, settings)
+        contentHeight = contentHeight + resourceRow.getHeight(entry.item.goal, settings)
         if selected == entry.itemKey then
             contentHeight = contentHeight + editorHeight
                 + (entry.item.skill == "invention" and itemEditor.ownedHeight or 0)
@@ -304,7 +304,7 @@ drawRows = function(settings, revealSelected)
             artefactHeaderAdded = true
         end
         local itemKey, item = entry.itemKey, entry.item
-        local rowHeight = resourceRow.getHeight(item, settings)
+        local rowHeight = resourceRow.getHeight(item.goal, settings)
         -- Nonzero categories have a small ID range. Spread large saved
         -- lists across categories so row labels cannot exhaust the dock UI.
         local row = ui.Layer.new(list.content, 200 + (index - 1) % 32)

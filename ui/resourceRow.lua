@@ -1,3 +1,4 @@
+-- Draws tracker and overlay rows, with goal layout shared by the Ports tab.
 local catalog = require("catalog/resourceCatalog")
 
 local resourceRow = {}
@@ -17,6 +18,8 @@ local colour = {
     normal = Vector4.new(0.96, 0.88, 0.72, 1),
     count = Vector4.new(1, 1, 1, 1),
     goal = Vector4.new(0.40, 0.85, 0.48, 1),
+    goalTrack = Vector4.new(0, 0, 0, 0.65),
+    goalComplete = Vector4.new(0.95, 0.75, 0.38, 1),
     rare = Vector4.new(0.88, 0.42, 0.38, 1),
     uncommon = Vector4.new(0.90, 0.63, 0.23, 1),
     ancient = Vector4.new(0.34, 0.78, 0.77, 1),
@@ -147,13 +150,54 @@ local function addIcon(row, item)
     end
 end
 
-local function hasGoal(item, settings)
-    return settings.showGoals ~= false and item.goal ~= nil
+-- Draw the goal below the name and keep a gap before the next row.
+local goalLayouts = {
+    text = { height = 39, textY = 20 },
+    bar = { height = 31, barY = 22 },
+    both = { height = 45, textY = 20, barY = 36 }
+}
+local goalBarHeight = 4
+
+local function goalLayout(goal, settings)
+    if not goal or settings.showGoals == false then return nil end
+    if settings.showGoalBars ~= true then return goalLayouts.text end
+    return settings.hideGoalText == true and goalLayouts.bar or goalLayouts.both
 end
 
--- Leave a small gap below the goal line before the next resource row.
-function resourceRow.getHeight(item, settings)
-    return hasGoal(item, settings) and 39 or 23
+function resourceRow.getHeight(goal, settings)
+    local layout = goalLayout(goal, settings)
+    return layout and layout.height or 23
+end
+
+local function barSegment(row, x, y, width, tint)
+    local segment = ui.Rectangle.new(row)
+    segment:SetPos(x, y)
+    segment:SetSize(width, goalBarHeight)
+    segment.fill = true
+    segment.colour = tint
+    segment.clickthrough = true
+end
+
+-- A nil goal takes no space. Ports can supply its grouped count formatter.
+-- Return the optional text label so the overlay can apply its text shadow.
+function resourceRow.drawGoal(row, count, goal, settings, x, width, formatCount)
+    local layout = goalLayout(goal, settings)
+    if not layout or width <= 0 then return nil end
+    local progress = math.min(1, count / goal)
+    if layout.barY then
+        barSegment(row, x, layout.barY, width, colour.goalTrack)
+        local fillWidth = math.floor(width * progress)
+        if fillWidth > 0 then
+            local tint = progress == 1 and colour.goalComplete or colour.goal
+            barSegment(row, x, layout.barY, fillWidth, tint)
+        end
+    end
+    if layout.textY then
+        formatCount = formatCount or resourceRow.formatCount
+        local text = string.format("%s / %s (%.0f%%)", formatCount(count),
+            formatCount(goal), progress * 100)
+        return label(row, text, x, layout.textY, width, 14, colour.goal)
+    end
 end
 
 -- Draw the name, count and optional goal. Return the name bounds for the dock tooltip.
@@ -188,12 +232,8 @@ function resourceRow.draw(row, item, settings, rowWidth, options)
         plusLabel = label(row, "+", rowWidth - numberWidth - plusWidth - 3, 1,
             plusWidth, 21, colour.goal, true)
     end
-    local goalLabel
-    if hasGoal(item, settings) then
-        local percent = math.min(100, count / item.goal * 100)
-        local progress = string.format("%s / %s (%.0f%%)", countText, resourceRow.formatCount(item.goal), percent)
-        goalLabel = label(row, progress, nameX, 20, rowWidth - nameX - 5, 14, colour.goal)
-    end
+    local goalLabel = resourceRow.drawGoal(row, count, item.goal, settings,
+        nameX, rowWidth - nameX - 5)
     if options.shadow then
         -- Client 951-1 supports the default text shadow but lacks the shadowRGBA setter.
         nameLabel.isShadowed = true

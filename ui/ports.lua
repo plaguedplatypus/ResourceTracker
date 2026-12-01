@@ -1,6 +1,7 @@
 local catalog = require("catalog/resourceCatalog")
 local state = require("ui/trackerState")
 local itemEditor = require("ui/itemEditor")
+local resourceRow = require("ui/resourceRow")
 
 local ports = {}
 
@@ -41,7 +42,6 @@ local sprites = {
 local normal = Vector4.new(0.96, 0.88, 0.72, 1)
 local countColour = Vector4.new(1, 1, 1, 1)
 local titleColour = Vector4.new(0.95, 0.78, 0.43, 1)
-local goalColour = Vector4.new(0.40, 0.85, 0.48, 1)
 local selectedOutline = Vector4.new(0.82, 0.61, 0.25, 1)
 local selected, shownGeneration
 
@@ -126,7 +126,6 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
         group = "all"
     end
     local showIcons = settings.showIcons ~= false
-    local showGoals = settings.showGoals ~= false
     local queue, redraw = editContext.queue, editContext.redraw
     local items = state.getItems()
     local stock = state.getPorts()
@@ -143,7 +142,7 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
         for _, name in ipairs(section.names) do
             local item = section.id == "ships"
                 and items[catalog.makeKey("ports", name)] or stock[name]
-            height = height + (showGoals and item and item.goal and 39 or 23)
+            height = height + resourceRow.getHeight(item and item.goal, settings)
             if name == selected then
                 selectedVisible = true
                 height = height + itemEditor.height
@@ -179,8 +178,8 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
             local shipReward = section.id == "ships"
             local itemKey = shipReward and catalog.makeKey("ports", name)
             local item = shipReward and items[itemKey] or stock[name]
-            local hasGoal = showGoals and item and item.goal
-            local baseHeight = hasGoal and 39 or 23
+            local goal = item and item.goal
+            local baseHeight = resourceRow.getHeight(goal, settings)
             local expanded = selected == name
             local row = ui.Layer.new(view.content, 200 + (index - 1) % 32)
             row:SetPos(2, y)
@@ -225,14 +224,9 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
                 countWidth, 21, countColour, true)
             if showGain then
                 text(row, "+", width - numberWidth - plusWidth - 3, 1,
-                    plusWidth, 21, goalColour, true)
+                    plusWidth, 21, resourceRow.goalColour, true)
             end
-            if hasGoal then
-                local percent = math.min(100, count / item.goal * 100)
-                text(row, string.format("%s / %s (%.0f%%)", gained,
-                    formatCount(item.goal), percent), nameX, 20,
-                    width - nameX - 5, 14, goalColour)
-            end
+            resourceRow.drawGoal(row, count, goal, settings, nameX, width - nameX - 5, formatCount)
             local function toggle()
                 queue(function()
                     if selected == name then

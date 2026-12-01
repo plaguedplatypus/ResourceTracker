@@ -7,7 +7,7 @@ Resource Tracker records supported resources as you gather them, so you can see 
 - Currently waiting for live release for any known issues.
 
 ## Additions
-- This is where planned additions will be listed.
+- Planned: (WIP) Progress bar on goals.
 
 
 ## What it tracks
@@ -73,7 +73,9 @@ Select the **TOOLS** next to the Notepad tab in the PrettyUI dock, or in the bot
 
 There you can choose which skill tabs appear and whether to show item icons, goals, green `+` signs on positive gains, and Archaeology artefacts. The `+` sign is on by default; the count itself stays white. Hiding artefacts leaves their counts saved.
 
-Set **Overlay rows** to any value from 1 to 10. The default is 7. With **Show goals** on, overlay items with a goal show their target and progress. Enable **Show overlay backdrop** to use the **Backdrop opacity** slider. The backdrop ranges from transparent at 0% to solid black at 100% and defaults to 25%.
+With **Show goals** on, goal progress appears as text by default. In **Settings → Display**, enable **Show goal progress bars** to add a thin bar below each goal. Then enable **Hide goal progress text** to show only the bar. Bars turn gold when you reach the goal. These options apply to the tracker, including Ports, and the recent items overlay.
+
+Set **Overlay rows** to any value from 1 to 10. The default is 7. Enable **Show overlay backdrop** to use the **Backdrop opacity** slider. The backdrop ranges from transparent at 0% to solid black at 100% and defaults to 25%.
 
 To remove every tracker row for one skill, select **Clear** beside that skill and then **Confirm**. This leaves session totals and daily history intact.
 

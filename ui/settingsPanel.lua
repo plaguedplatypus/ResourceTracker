@@ -90,9 +90,15 @@ local function build()
             }
         end
     end
+    local showGoals = settings.showGoals ~= false
+    local showGoalBars = settings.showGoalBars == true
     local displayChoices = {
         { text = "Show item icons", value = "showIcons", selected = settings.showIcons ~= false },
-        { text = "Show goals", value = "showGoals", selected = settings.showGoals ~= false },
+        { text = "Show goals", value = "showGoals", selected = showGoals },
+        { text = "Show goal progress bars", value = "showGoalBars",
+            selected = showGoalBars, disabled = not showGoals },
+        { text = "Hide goal progress text", value = "hideGoalText",
+            selected = settings.hideGoalText == true, disabled = not showGoals or not showGoalBars },
         -- RuneScape text tags tint only the sign, matching the resource rows.
         { text = "Show <col=66D97A>+</col> on gains", value = "showGainPlus",
             selected = settings.showGainPlus ~= false },

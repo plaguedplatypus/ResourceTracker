@@ -105,7 +105,7 @@ local function drawRows(settings)
     local rowY = 0
     for index = 1, count do
         local item = entries[index].item
-        local rowHeight = resourceRow.getHeight(item, settings)
+        local rowHeight = resourceRow.getHeight(item.goal, settings)
         local row = ui.Layer.new(content)
         row:SetPos(0, rowY)
         row:SetSize(rowWidth, rowHeight)

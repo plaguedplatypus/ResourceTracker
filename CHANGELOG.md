@@ -2,7 +2,9 @@
 
 ## 1.6.3
 
+### Additions
 
+- In **Settings → Display**, enable **Show goal progress bars** to add a thin bar beneath resources with a goal. Enable **Hide goal progress text** to show only the bar. Bars turn gold when you reach the target. The tracker, including Ports, and the recent items overlay use the same display settings. Text-only is the default.
 
 ## 1.6.2
 

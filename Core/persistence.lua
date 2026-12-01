@@ -145,6 +145,8 @@ function persistence.load(accountId)
             and settings.sort or "recent"
         data.settings.showIcons = settings.showIcons ~= false
         data.settings.showGoals = settings.showGoals ~= false
+        data.settings.showGoalBars = settings.showGoalBars == true
+        data.settings.hideGoalText = settings.hideGoalText == true
         data.settings.showGainPlus = settings.showGainPlus ~= false
         data.settings.showArtefacts = settings.showArtefacts ~= false
         data.settings.useNestedPanel = settings.useNestedPanel == true
