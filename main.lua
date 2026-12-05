@@ -109,6 +109,8 @@ Event.Logic.Subscribe("resourceTrackerUiLogic", function()
         session.refresh()
         overlay.refresh()
     end
+    settingsPanel.raiseScrollCapture()
+    session.raiseScrollCapture()
     overlay.updateInput()
 end)
 
@@ -119,4 +121,4 @@ if inGame then
     panel.refresh()
     overlay.refresh()
 end
-log("Resource Tracker v1.6.2 enabled.")
+log("Resource Tracker v1.7.0 enabled.")

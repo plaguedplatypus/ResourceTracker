@@ -1,11 +1,13 @@
 local state = require("ui/trackerState")
 local stats = require("Core/sessionStats")
 local sessionCsv = require("Core/sessionCsv")
+local scrollCapture = require("ui/scrollCapture")
 
 local session = {}
 -- PrettyUI supplies the movable, resizable window. The report view is rebuilt
 -- from its current viewport size, so rows follow the player's window size.
 local window, root, view, parchment
+local capture
 local queue
 local isOpen = false
 local page = "session"
@@ -276,15 +278,13 @@ local function build()
     local scroll = not exportText and view and page == shownPage and view.scrollY or 0
     startedLabel, statusLabel, activeLabel, totalLabel = nil, nil, nil, nil
     rows = {}
-    if view then
-        view:Destroy()
-        view = nil
-    end
+    scrollCapture.destroy(capture, view)
     if root then root:Destroy() end
     parchment = nil
     local width, height = window.viewport.width, window.viewport.height
     root = ui.Layer.new(window.content)
     root:SetSize(width, height)
+    capture = scrollCapture.attach(root)
     -- The in-game parchment sprite stays behind the report as the PrettyUI
     -- viewport changes size; the view keeps its own scrolling and clipping.
     parchment = ui.Sprite.new(root)
@@ -353,6 +353,7 @@ function session.open(actionQueue)
             -- Closing hides the report while keeping the window for later use.
             onClose = function()
                 isOpen = false
+                scrollCapture.setVisible(capture, false)
                 if exportText then exportText, rebuild = nil, true end
             end
         })
@@ -360,6 +361,7 @@ function session.open(actionQueue)
     end
     isOpen = true
     window:Show()
+    scrollCapture.setVisible(capture, true)
     session.refresh()
 end
 
@@ -399,9 +401,14 @@ function session.refresh()
     shownRevision = state.getRevision()
 end
 
+function session.raiseScrollCapture()
+    if isOpen then scrollCapture.raise(capture, view) end
+end
+
 -- Release the report and window when the plugin unloads.
 function session.destroy()
-    if view then view:Destroy() end
+    scrollCapture.destroy(capture, view)
+    capture = nil
     if root and window and ui.Interfaces:GetInterface(window.interfaceID) then root:Destroy() end
     if window then window:Destroy() end
     window, root, view, parchment = nil, nil, nil, nil

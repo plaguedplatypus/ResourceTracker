@@ -1,10 +1,17 @@
 # Changelog
 
-## 1.6.3
+## 1.7.0
 
 ### Additions
 
 - In **Settings → Display**, enable **Show goal progress bars** to add a thin bar beneath resources with a goal. Enable **Hide goal progress text** to show only the bar. Bars turn gold when you reach the target. The tracker, including Ports, and the recent items overlay use the same display settings. Text-only is the default.
+
+### Fixes
+
+- The mouse wheel keeps scrolling the Settings list when the pointer is over a toggle, button, or slider.
+- Dragging the scrollbar thumb in Settings or Session keeps scrolling when the pointer leaves the window, until you release the mouse button.
+- Settings keeps its scroll position when you change an option, so controls near the bottom stay in view.
+- Resource Tracker tooltips stay above the PrettyUI sidebar in Classic layout, even when the resource list fits without a scrollbar.
 
 ## 1.6.2
 

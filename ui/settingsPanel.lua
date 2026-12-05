@@ -2,10 +2,12 @@ local catalog = require("catalog/resourceCatalog")
 local decisions = require("Core/counting")
 local persistence = require("Core/persistence")
 local state = require("ui/trackerState")
+local scrollCapture = require("ui/scrollCapture")
 
 local settingsPanel = {}
 -- Keep the settings form in its own window so the ribbon button can open it.
 local window, root, view, queue
+local capture
 local headingTips = {}
 local isOpen = false
 local armedSkill, profileAction, selectedAccount, profileError, needsBuild
@@ -13,6 +15,7 @@ local shownGeneration = -1
 
 local titleColour = Vector4.new(0.95, 0.75, 0.38, 1)
 local confirmColour = 0xFF6254FF
+local scrollStep = 32 -- Pixels per wheel delta.
 
 -- Keep settings section headings consistent with the tracker theme.
 local function title(owner, content, x, y, width)
@@ -59,25 +62,42 @@ local function note(owner, content, x, y, width)
     return value
 end
 
+-- Settings controls can intercept the wheel before it reaches the scroll view.
+-- Visit nested layers so grouped toggles forward the wheel as well.
+local function bindControlWheel(owner, onWheel)
+    owner:IterateDynamicComponents(function(component)
+        if not component.clickthrough then
+            component:Subscribe(ui.Hook.ONSCROLLWHEEL, "settingsScroll", onWheel)
+        end
+        if component.type == ui.ComponentType.LAYER then
+            bindControlWheel(component, onWheel)
+        end
+        return false
+    end)
+end
+
 -- Lay out visible skill tabs and display settings in the available panel size.
 local function build()
     needsBuild = false
+    local scrollY = view and view.scrollY or 0
     local generation = state.getGeneration()
     if shownGeneration ~= generation then
         profileAction, selectedAccount, profileError = nil, nil, nil
         shownGeneration = generation
     end
     destroyHeadingTips()
-    if view then view:Destroy(); view = nil end
+    scrollCapture.destroy(capture, view)
     if root then root:Destroy() end
     local width, height = window.viewport.width, window.viewport.height
     -- Inherit category zero so the nested view can use PrettyUI's allocator.
     root = ui.Layer.new(window.content)
     root:SetSize(width, height)
     local bottomY = height - 85
+    capture = scrollCapture.attach(root)
     view = prettyui.SimpleView.new(root, {
         categoryID = "auto",
-        x = 2, y = 2, width = width - 4, height = math.max(1, bottomY - 6)
+        x = 2, y = 2, width = width - 4, height = math.max(1, bottomY - 6),
+        scrollStep = scrollStep
     })
 
     local settings = state.getSettings()
@@ -257,6 +277,11 @@ local function build()
         x = leftX, y = hubControlsY, width = view.contentWidth - leftX * 2,
         onChange = changeDisplay
     })
+    local scrollView = view
+    bindControlWheel(scrollView.content, function(_, wheelDelta)
+        scrollView:ScrollBy(wheelDelta * scrollStep)
+        return false
+    end)
 
     local separator = ui.Rectangle.new(root)
     separator:SetPos(8, bottomY - 5)
@@ -372,6 +397,9 @@ local function build()
             end
         end, { categoryID = "auto", x = allX, y = allY, width = allWidth, height = 22,
             colour = confirmingAll and confirmColour or nil })
+
+    -- Restore the position after the new view has its full content height.
+    view:SetScrollPosition(scrollY)
 end
 
 -- Reopen the same movable window so its position and size survive closing it.
@@ -390,7 +418,10 @@ function settingsPanel.open(actionQueue)
             -- Let players move the Settings window in the fixed Classic layout.
             respectInterfaceLock = false,
             scrollable = false,
-            onClose = function() isOpen = false end
+            onClose = function()
+                isOpen = false
+                scrollCapture.setVisible(capture, false)
+            end
         })
     end
     armedSkill, profileAction, selectedAccount, profileError = nil, nil, nil, nil
@@ -412,10 +443,15 @@ function settingsPanel.refresh()
         or root.height ~= window.viewport.height then build() end
 end
 
+function settingsPanel.raiseScrollCapture()
+    if isOpen then scrollCapture.raise(capture, view) end
+end
+
 -- Destroy the form before its window when the plugin unloads.
 function settingsPanel.destroy()
     destroyHeadingTips()
-    if view then view:Destroy() end
+    scrollCapture.destroy(capture, view)
+    capture = nil
     if root and window and ui.Interfaces:GetInterface(window.interfaceID) then root:Destroy() end
     if window then window:Destroy() end
     window, root, view, queue, armedSkill, profileAction, selectedAccount,

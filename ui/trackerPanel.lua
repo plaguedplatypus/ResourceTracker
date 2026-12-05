@@ -52,10 +52,9 @@ end
 
 -- Apply queued PrettyUI clicks during Logic, where saved state can be changed.
 function panel.flushActions()
-    -- PrettyUI raises the Classic sidebar each Logic event. Keep the scroll
-    -- capture above it so the thumb remains draggable outside the sidebar.
-    if classic and tooltipLayer and list and list.scrollbarVisible
-        and ui.Interfaces:GetInterface(tooltipInterfaceId) then
+    -- PrettyUI raises the Classic sidebar each Logic event. Keep tooltips and
+    -- scrollbar capture above it, even when every resource row fits.
+    if classic and tooltipLayer and ui.Interfaces:GetInterface(tooltipInterfaceId) then
         tooltipLayer:MoveToFront()
     end
     if #pending == 0 then return false end
