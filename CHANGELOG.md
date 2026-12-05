@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+Resource Tracker 1.1.0 requires PrettyUI 1.4.0
+
+- Added Setting: Turn on "Use PrettyUI Side Bar" to switch to the floating panel. In Classic layout, open it from the PrettyUI sidebar. In Modern layout, open it from the PrettyUI ribbon.
+- In Modern layout, unlock your game interface and drag the tracker by its title bar onto a compatible window header or tab strip to dock it.
+- In PrettyUI's Side Bar mode, open Settings from the "Tools" tab. In Plugin Hub mode, open Settings from the "Tools" button in the bottom-right corner.
+- Hide Plugin Hub ribbon is available when the tracker is displayed in the Plugin Hub. It is greyed out while the PrettyUI floating panel is active.
+
+## 1.0.0
+
+Resetting Un-Reviewed submitted plugin back to 1.0.0, 1.1.0 will include PrettyUI 1.4.0 features. (See ya on plugin batch 342 and thanks for all the fish)
+
 ## 1.7.0
 
 ### Changes
@@ -157,6 +170,10 @@ Session and daily history
 - Moved session and daily history into a window opened from a new tab.
 - Tab tooltips were improved.
 - 'All' tab disappears when only one skill tab is enabled.
+
+### Fixes
+
+- Saved Profiles shows the current character’s name in a read-only field when there are no other profiles to choose from. The field shows **Loading profile…** while character data loads.
 
 ## 1.0.1
 

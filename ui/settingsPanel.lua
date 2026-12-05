@@ -295,7 +295,7 @@ local function build()
     local profiles = persistence.profiles()
     local characterName = state.getCharacterName()
     local entries = { {
-        text = characterName and ("Current: " .. characterName) or "Current",
+        text = not ready and "Loading profile..." or characterName and ("Current: " .. characterName) or "Current",
         id = 1, account = target
     } }
     local selectedIndex = 1
@@ -326,16 +326,25 @@ local function build()
     local deleteX = width - 8 - actionWidth
     local copyX = deleteX - actionGap - actionWidth
     local pickerY = bottomY + 23
-    prettyui.ComboBox.new(root, {
-        categoryID = "auto",
-        x = 8, y = pickerY, width = copyX - actionGap - 8, height = 22,
-        entries = entries, selectedID = selectedIndex,
-        maxVisibleEntries = 2, disabled = not ready or #entries == 1,
-        onChange = function(_, entryId)
-            selectedAccount = entries[entryId] and entries[entryId].account
-            profileAction, profileError, needsBuild = nil, nil, true
-        end
-    })
+    local pickerWidth = copyX - actionGap - 8
+    if ready and #entries > 1 then
+        prettyui.ComboBox.new(root, {
+            categoryID = "auto",
+            x = 8, y = pickerY, width = pickerWidth, height = 22,
+            entries = entries, selectedID = selectedIndex, maxVisibleEntries = 2,
+            onChange = function(_, entryId)
+                selectedAccount = entries[entryId] and entries[entryId].account
+                profileAction, profileError, needsBuild = nil, nil, true
+            end
+        })
+    else
+        -- A disabled native ComboBox can render an empty header. Keep the profile label visible.
+        local profileDisplay = prettyui.SimpleButton.new(root, entries[1].text, nil, {
+            categoryID = "auto", x = 8, y = pickerY, width = pickerWidth, height = 22,
+            disabled = true, disabledColour = 0xD9C7ABFF
+        })
+        profileDisplay.content.alignHorizontal = ui.AlignMode.TOPLEFT
+    end
 
     local function addProfileAction(action, label, confirmLabel, x, apply)
         local enabled = ready and (action == "delete" or not isCurrent)
@@ -373,7 +382,6 @@ local function build()
         or profileAction == "copy" and "Replace this character's save with a copy."
         or profileAction == "delete" and (isCurrent and "Reset this character's save."
             or "Permanently delete the selected save.")
-        or not ready and "Waiting for this character's save."
     if profileNote then
         local noteX = infoX + 24
         note(root, profileNote, noteX, bottomY + 2, width - noteX - 8)

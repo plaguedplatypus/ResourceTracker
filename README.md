@@ -75,7 +75,7 @@ Set **Overlay rows** to any value from 1 to 10. The default is 7. Enable **Show 
 
 To remove every tracker row for one skill, select **Clear** beside that skill and then **Confirm**. This leaves session totals and daily history intact.
 
-Under **Saved Profiles**, **Current** shows your character's name and selects the active save. Choose another character's local save to enable **Copy Profile**. Select **Copy Profile** and **Confirm Copy** to copy its counts, goals, settings, and history over your active save. The source profile remains available.
+Under **Saved Profiles**, **Current** shows your character's name and selects the active save. With one saved profile, the name appears in a read-only field. When other profiles are available, choose another character's local save to enable **Copy Profile**. Select **Copy Profile** and **Confirm Copy** to copy its counts, goals, settings, and history over your active save. The source profile remains available.
 
 Select **Delete Profile** and **Confirm Delete** to permanently remove the selected save. Deleting **Current** resets the tracker for this character. Select **Delete All Data** and **Confirm Delete All** to erase every Resource Tracker profile on the device.
 
