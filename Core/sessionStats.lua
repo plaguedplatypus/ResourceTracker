@@ -99,21 +99,26 @@ local function total(items)
     return count
 end
 
--- The UI adds up to one minute after the most recent gain without writing every client tick to PersistentDB.
-function stats.current(data, timestamp)
+-- The live clock needs no item totals or sorting between gains.
+function stats.timing(data, timestamp)
     local current = data.current
     if not current then
-        return { status = "Idle", activeSeconds = 0, total = 0, items = {} }
+        return { status = "Idle", activeSeconds = 0 }
     end
-    local activeSeconds = current.activeSeconds + activeSince(current, timestamp)
     local sinceGain = timestamp - current.lastGainAt
     return {
         startedAt = current.startedAt,
         status = sinceGain >= pauseSeconds and "Paused" or "Active",
-        activeSeconds = activeSeconds,
-        total = total(current.items),
-        items = itemList(current.items)
+        activeSeconds = current.activeSeconds + activeSince(current, timestamp)
     }
+end
+
+function stats.current(data, timestamp)
+    local report = stats.timing(data, timestamp)
+    local items = data.current and data.current.items
+    report.total = total(items)
+    report.items = itemList(items)
+    return report
 end
 
 -- The history picker presents recorded days from newest to oldest.
@@ -131,15 +136,25 @@ function stats.clearDays(data)
 end
 
 -- Only today's open session can add unpersisted active time to a daily view.
-function stats.day(data, key, timestamp, currentDay)
-    local entry = (data.days or {})[key] or { activeSeconds = 0, items = {} }
-    local activeSeconds = entry.activeSeconds
+function stats.dayActiveSeconds(data, key, timestamp, currentDay)
+    local entry = data.days and data.days[key]
+    local activeSeconds = entry and entry.activeSeconds or 0
     local current = data.current
     -- An active interval exists only after the first tracked gain.
     if current and current.lastGainAt and key == currentDay then
         activeSeconds = activeSeconds + activeSince(current, timestamp)
     end
-    return { activeSeconds = activeSeconds, total = total(entry.items), items = itemList(entry.items) }
+    return activeSeconds
+end
+
+function stats.day(data, key, timestamp, currentDay)
+    local entry = data.days and data.days[key]
+    local items = entry and entry.items
+    return {
+        activeSeconds = stats.dayActiveSeconds(data, key, timestamp, currentDay),
+        total = total(items),
+        items = itemList(items)
+    }
 end
 
 -- Before a chat timestamp arrives, gains use the temporary Today bucket.

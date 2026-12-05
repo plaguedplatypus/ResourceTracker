@@ -83,7 +83,7 @@ local function drawRows(settings)
     for key, item in pairs(state.getItems()) do
         local definition = catalog.find(item.name, item.skill)
         if resourceRow.isVisible(item, definition, hidden, settings.showArtefacts) then
-            entries[#entries + 1] = { item = item, key = key }
+            entries[#entries + 1] = { item = item, key = key, definition = definition }
         end
     end
     table.sort(entries, function(a, b)
@@ -104,13 +104,14 @@ local function drawRows(settings)
     end
     local rowY = 0
     for index = 1, count do
-        local item = entries[index].item
+        local entry = entries[index]
+        local item = entry.item
         local rowHeight = resourceRow.getHeight(item.goal, settings)
         local row = ui.Layer.new(content)
         row:SetPos(0, rowY)
         row:SetSize(rowWidth, rowHeight)
         row.clickthrough = true
-        resourceRow.draw(row, item, settings, rowWidth, rowOptions)
+        resourceRow.draw(row, item, settings, rowWidth, rowOptions, entry.definition)
         rowY = rowY + rowHeight
     end
     content:SetSize(rowWidth, rowY)

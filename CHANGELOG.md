@@ -2,12 +2,24 @@
 
 ## 1.7.0
 
+### Changes
+
+- The count-edit pencil appears beside the count when you expand a resource row. Select it to open a separate **Count** field, then press **Enter** or select **Set** to save the correction. The **Goal** field still sets collection targets.
+- Press **Enter** in the **Goal** field to set a goal on a resource or Ports row. The **Star** button also applies the goal.
+- Pinned resources display the pinned-state icon beside the resource name.
+- Changing row display options such as item icons and goal bars refreshes the tracker list in place and keeps its scroll position.
+- Session and Daily History update active time and gathering rates without rebuilding item lists when only the clock changes. Tracker settings and goal edits no longer rebuild either report.
+- Reduced repeated work while reading Ports stock, processing inventory changes and chat timestamps, and drawing resource rows.
+- Removed an outdated note that listed goal progress bars as planned.
+
 ### Additions
 
 - In **Settings → Display**, enable **Show goal progress bars** to add a thin bar beneath resources with a goal. Enable **Hide goal progress text** to show only the bar. Bars turn gold when you reach the target. The tracker, including Ports, and the recent items overlay use the same display settings. Text-only is the default.
 
 ### Fixes
 
+- Text sits vertically centered in the Count and Goal fields when you expand a resource row.
+- Expanding a resource row or gaining resources while its editor is open no longer triggers a client error when the count pencil is drawn.
 - The mouse wheel keeps scrolling the Settings list when the pointer is over a toggle, button, or slider.
 - Dragging the scrollbar thumb in Settings or Session keeps scrolling when the pointer leaves the window, until you release the mouse button.
 - Settings keeps its scroll position when you change an option, so controls near the bottom stay in view.

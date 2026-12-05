@@ -19,6 +19,7 @@ local label, formatCount = resourceRow.label, resourceRow.formatCount
 local selectedOutline = Vector4.new(0.82, 0.61, 0.25, 0.95)
 local warningColour = Vector4.new(1, 0.76, 0.36, 1)
 local rowOptions = { showPin = true }
+local selectedRowOptions = { showPin = true, countInset = itemEditor.countButtonWidth }
 local dock, dockCategory, dockId
 local hubContent, hubPage, hubLauncher, wasUsingHub
 local hubInterfaceId, hubPageCategory, hubPageId
@@ -32,7 +33,7 @@ local tabTips = {}
 local tooltipLayer, tooltipInterfaceId
 local nameAnchor, nameTip
 local groupMenu, menuCover
-local shownRevision, shownSettings, shownWidth, shownHeight = -1, "", 0, 0
+local shownRevision, shownLayout, shownWidth, shownHeight = -1, "", 0, 0
 local shownGeneration = -1
 local shownOwned
 
@@ -156,10 +157,9 @@ local function selection(settings)
 end
 
 -- Apply player visibility, skill, and group choices before sorting rows.
-local function itemsFor(settings)
+local function itemsFor(settings, category, group)
     local items = {}
     local hidden = settings.hiddenSkills or {}
-    local category, group = selection(settings)
     for itemKey, item in pairs(state.getItems()) do
         local definition = catalog.find(item.name, item.skill)
         if resourceRow.isVisible(item, definition, hidden, settings.showArtefacts)
@@ -168,6 +168,7 @@ local function itemsFor(settings)
             items[#items + 1] = {
                 itemKey = itemKey,
                 item = item,
+                definition = definition,
                 artefact = definition and definition.artefact == true
             }
         end
@@ -191,22 +192,19 @@ local function itemsFor(settings)
     return items
 end
 
--- A compact comparison determines whether the panel needs a full rebuild.
-local function signature(settings)
+-- Tabs and their controls need a rebuild when their layout or labels change.
+-- Row presentation and filtering are handled by drawRows in the existing view.
+local function layoutSignature(settings)
+    local hidden = settings.hiddenSkills or {}
     local parts = { settings.category or "all", settings.group or "all",
-        settings.sort or "recent", tostring(settings.showIcons ~= false),
-        tostring(settings.showGoals ~= false), tostring(settings.showArtefacts ~= false),
-        tostring(settings.showGainPlus ~= false) }
+        settings.sort or "recent" }
     for _, category in ipairs(categories) do
-        parts[#parts + 1] = tostring((settings.hiddenSkills or {})[category.id] == true)
+        parts[#parts + 1] = tostring(hidden[category.id] == true)
     end
     return table.concat(parts, "\0")
 end
 
 local drawRows
-
--- Reserve the same vertical space for every expanded resource editor.
-local editorHeight = itemEditor.height
 
 local function outlineEdge(owner, x, y, width, height)
     local edge = ui.Rectangle.new(owner)
@@ -221,14 +219,13 @@ end
 -- can collide with its nested dynamic layers before the client releases
 -- the old viewport. Delete only the resource rows instead.
 drawRows = function(settings, revealSelected)
-    if not hasUi() then
-        return false
-    end
+    if not hasUi() then return end
     itemEditor.clear()
     if nameTip then nameTip:Hide() end
     shownOwned = nil
     local current, activeGroup, _, hasVisibleTabs = selection(settings)
     if not hasVisibleTabs then
+        if selected then itemEditor.reset() end
         ports.clearSelection()
         list.content:DeleteAll()
         local warningHeight = 54
@@ -237,7 +234,7 @@ drawRows = function(settings, revealSelected)
             6, 6, math.max(1, list.contentWidth - 12), warningHeight, warningColour)
         warning.maxLines = 0
         list:SetScrollPosition(0)
-        return true
+        return
     end
     local editContext = {
         root = root, list = list, tooltipLayer = tooltipLayer,
@@ -248,17 +245,20 @@ drawRows = function(settings, revealSelected)
         end
     }
     if current == "ports" then
+        if selected then itemEditor.reset() end
         selected = nil
         ports.draw(list, activeGroup, settings, attachNameTip, editContext,
             revealSelected)
-        return true
+        return
     end
     ports.clearSelection()
     local scroll = list.scrollY
     local height = list.root.height
     list.content:DeleteAll()
-    local entries = itemsFor(settings)
+    local entries = itemsFor(settings, current, activeGroup)
     local showArtefactSection = current == "archaeology"
+    local editorHeight = itemEditor.getHeight()
+    local generation = state.getGeneration()
     local contentHeight = 4
     local artefactHeaderAdded = false
     for _, entry in ipairs(entries) do
@@ -303,20 +303,22 @@ drawRows = function(settings, revealSelected)
             artefactHeaderAdded = true
         end
         local itemKey, item = entry.itemKey, entry.item
+        local isExpanded = selected == itemKey
         local rowHeight = resourceRow.getHeight(item.goal, settings)
         -- Nonzero categories have a small ID range. Spread large saved
         -- lists across categories so row labels cannot exhaust the dock UI.
         local row = ui.Layer.new(list.content, 200 + (index - 1) % 32)
         row:SetPos(2, rowY)
         row:SetSize(rowWidth, rowHeight)
-        if selected == itemKey then
+        if isExpanded then
             local background = ui.Rectangle.new(row)
             background:SetSize(rowWidth, rowHeight)
             background.fill = true
             background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
             background.clickthrough = true
         end
-        local name, nameX, nameWidth = resourceRow.draw(row, item, settings, rowWidth, rowOptions)
+        local name, nameX, nameWidth = resourceRow.draw(row, item, settings,
+            rowWidth, isExpanded and selectedRowOptions or rowOptions, entry.definition)
         attachNameTip(row, name, nameX, nameWidth)
         -- Select or collapse the resource's inline count and goal editor.
         local function toggle()
@@ -333,10 +335,16 @@ drawRows = function(settings, revealSelected)
             return true
         end
         row:Subscribe(ui.Hook.ONCLICK, toggle)
-        if selected == itemKey then
+        if isExpanded then
+            local function isSelected()
+                return selected == itemKey and generation == state.getGeneration()
+                    and editContext.isCurrent(editContext.root, editContext.list)
+            end
+            itemEditor.drawCountButton(row, rowWidth, editContext, isSelected)
             local editor = itemEditor.draw(list.content, rowY + rowHeight,
                 rowWidth, editContext, {
                     goal = item.goal, pinned = item.pinned,
+                    isSelected = isSelected,
                     setCount = function(amount) state.setCount(itemKey, amount) end,
                     setGoal = function(goal) state.setGoal(itemKey, goal) end,
                     pin = function() state.setPinned(itemKey, not item.pinned) end,
@@ -753,7 +761,7 @@ local function build()
     nameTip = compactTooltip.attach(nameAnchor, tooltipLayer, "")
     drawRows(settings)
     shownWidth, shownHeight = width, height
-    shownSettings, shownRevision = signature(settings), state.getRevision()
+    shownLayout, shownRevision = layoutSignature(settings), state.getRevision()
     shownGeneration = state.getGeneration()
 end
 
@@ -901,6 +909,7 @@ function panel.refresh()
     -- A new account or game state replaces the full data set and clears selection.
     if shownGeneration ~= state.getGeneration() then
         selected = nil
+        itemEditor.reset()
         build()
         return
     end
@@ -918,7 +927,7 @@ function panel.refresh()
         return
     end
     local settings = state.getSettings()
-    if signature(settings) ~= shownSettings then
+    if layoutSignature(settings) ~= shownLayout then
         build()
     else
         drawRows(settings)

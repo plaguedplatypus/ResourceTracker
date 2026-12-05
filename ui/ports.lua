@@ -39,7 +39,7 @@ local sprites = {
     ["Terracotta"] = id.Sprite.AIF_POP_EXP_CARGO_ICONS_34X34_37,
     ["Azure"] = id.Sprite.AIF_POP_EXP_CARGO_ICONS_34X34_38
 }
-local normal = Vector4.new(0.96, 0.88, 0.72, 1)
+local label = resourceRow.label
 local countColour = Vector4.new(1, 1, 1, 1)
 local titleColour = Vector4.new(0.95, 0.78, 0.43, 1)
 local selectedOutline = Vector4.new(0.82, 0.61, 0.25, 1)
@@ -54,62 +54,37 @@ local function outlineEdge(owner, x, y, width, height)
     edge.clickthrough = true
 end
 
-local function text(owner, value, x, y, width, height, colour, right)
-    local label = ui.Text.new(owner)
-    label:SetPos(x, y)
-    label:SetSize(width, height)
-    label.content = value
-    label.font = id.Font.MUSEO_SANS_15PT_REGULAR
-    label.colour = colour or normal
-    label.maxLines = 1
-    label.clickthrough = true
-    if right then label.alignHorizontal = ui.AlignMode.BOTTOMRIGHT end
-    return label
-end
-
 local function formatCount(value)
     local digits = string.format("%.0f", value)
     return digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
--- Read all sixteen together so a missing client value cannot shift labels.
-local function readVars()
+-- Return stock by name only when all sixteen client values are available.
+local function readStock()
     -- Wait for the player's Ports save instead of treating login defaults as
     -- real zero stock. These variables remain readable with the panel closed.
     if var.VarPlayer.POP_OWNED.value ~= 1 then return nil end
-    local values = {}
+    local stock = {}
     for _, section in ipairs(groups) do
         if section.varPrefix then
-            for index = 1, #section.names do
+            for index, name in ipairs(section.names) do
                 local config = var.VarPlayer[section.varPrefix .. index]
                 local amount = config and config.value
                 if type(amount) ~= "number" or amount < 0 or amount % 1 ~= 0 then
                     return nil
                 end
-                values[#values + 1] = amount
+                stock[name] = amount
             end
         end
     end
-    return values
+    return stock
 end
 
--- establish stock before it can count increases as gains
--- Ship returns appear as gains when the game updates these variables.
+-- Establish a complete baseline before later stock increases count as gains.
 function ports.poll()
     if not state.isReady() then return end
-    local amounts = readVars()
-    if not amounts then return end
-    local named = {}
-    local index = 1
-    for _, section in ipairs(groups) do
-        if section.varPrefix then
-            for _, name in ipairs(section.names) do
-                named[name] = amounts[index]
-                index = index + 1
-            end
-        end
-    end
-    state.observePorts(named)
+    local stock = readStock()
+    if stock then state.observePorts(stock) end
 end
 
 function ports.clearSelection()
@@ -171,7 +146,7 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
         border.fill = true
         border.colour = Vector4.new(0.72, 0.48, 0.18, 1)
         border.clickthrough = true
-        local heading = text(view.content, section.title, 6, y, width - 10, 16, titleColour)
+        local heading = label(view.content, section.title, 6, y, width - 10, 16, titleColour)
         heading.font = id.Font.CINZEL_13PT_BOLD
         y = y + 18
         for index, name in ipairs(section.names) do
@@ -218,12 +193,12 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
             local countWidth = math.max(49,
                 numberWidth + plusWidth + 2)
             local nameWidth = math.max(1, width - nameX - countWidth - 8)
-            text(row, name, nameX, 1, nameWidth, 21)
+            label(row, name, nameX, 1, nameWidth, 21)
             attachNameTip(row, name, nameX, nameWidth)
-            text(row, gained, width - countWidth - 3, 1,
+            label(row, gained, width - countWidth - 3, 1,
                 countWidth, 21, countColour, true)
             if showGain then
-                text(row, "+", width - numberWidth - plusWidth - 3, 1,
+                label(row, "+", width - numberWidth - plusWidth - 3, 1,
                     plusWidth, 21, resourceRow.goalColour, true)
             end
             resourceRow.drawGoal(row, count, goal, settings, nameX, width - nameX - 5, formatCount)

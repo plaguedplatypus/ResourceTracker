@@ -63,9 +63,8 @@ end
 
 -- Backpack gains provide an object ID.
 -- Chat rewards use a catalogued ID or a cached exact-name config lookup.
-local function iconId(item)
+local function iconId(item, definition)
     if item.itemId then return item.itemId end
-    local definition = catalog.find(item.name, item.skill)
     if definition and definition.itemId then return definition.itemId end
     local name = catalog.normalize(item.name)
     if iconIds[name] == nil then
@@ -89,13 +88,12 @@ local function iconId(item)
 end
 
 -- Highlight special reward sources without changing their displayed names.
-local function nameColour(item)
+local function nameColour(item, definition)
     if item.skill == "seren" then
         return colour.seren
     end
-    if item.skill == "invention" then
-        local definition = catalog.find(item.name, item.skill)
-        local groups = definition and definition.groups or {}
+    if item.skill == "invention" and definition then
+        local groups = definition.groups
         if groups.ancient then return colour.ancient end
         if groups.rare then return colour.rare end
         if groups.uncommon then return colour.uncommon end
@@ -109,11 +107,10 @@ function resourceRow.isVisible(item, definition, hiddenSkills, showArtefacts)
         and (showArtefacts ~= false or not (definition and definition.artefact))
 end
 
-local function addIcon(row, item)
-    local definition = item.skill == "invention" and catalog.find(item.name, item.skill)
-    local spriteId = definition and definition.spriteId
+local function addIcon(row, item, definition)
+    local spriteId = item.skill == "invention" and definition and definition.spriteId
     local objectId
-    if not spriteId then objectId = iconId(item) end
+    if not spriteId then objectId = iconId(item, definition) end
     if spriteId or objectId then
         local icon = ui.Sprite.new(row)
         icon:SetPos(2, 2)
@@ -201,10 +198,11 @@ function resourceRow.drawGoal(row, count, goal, settings, x, width, formatCount)
 end
 
 -- Draw the name, count and optional goal. Return the name bounds for the dock tooltip.
-function resourceRow.draw(row, item, settings, rowWidth, options)
+-- Callers pass the definition used for filtering, or nil for an uncatalogued item.
+function resourceRow.draw(row, item, settings, rowWidth, options, definition)
     local iconWidth = settings.showIcons == false and 2 or 20
     local count = item.count
-    if settings.showIcons ~= false then addIcon(row, item) end
+    if settings.showIcons ~= false then addIcon(row, item, definition) end
     local showGain = settings.showGainPlus ~= false and count > 0
     local countText = resourceRow.formatCount(count)
     local numberWidth = utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, countText)
@@ -215,21 +213,22 @@ function resourceRow.draw(row, item, settings, rowWidth, options)
     local name = capitalize(item.name)
     local pinned = options.showPin and item.pinned
     local pinWidth = pinned and 16 or 0
-    local nameWidth = math.max(1, rowWidth - iconWidth - countWidth - pinWidth - 8)
+    local countRight = rowWidth - (options.countInset or 0)
+    local nameWidth = math.max(1, countRight - iconWidth - countWidth - pinWidth - 8)
     local nameX = iconWidth + 3
-    local nameLabel = label(row, name, nameX, 1, nameWidth, 21, nameColour(item))
+    local nameLabel = label(row, name, nameX, 1, nameWidth, 21, nameColour(item, definition))
     if pinned then
         local pin = ui.Sprite.new(row)
-        pin:SetPos(rowWidth - countWidth - 19, 4)
+        pin:SetPos(countRight - countWidth - 19, 4)
         pin:SetSize(14, 14)
-        pin.spriteID = id.Sprite.ACHIEVEMENT_ICON_PIN_14PX_0
+        pin.spriteID = id.Sprite.ACHIEVEMENT_ICON_PINNED_14PX_0
         pin.clickthrough = true
     end
-    local countLabel = label(row, countText, rowWidth - countWidth - 3, 1,
+    local countLabel = label(row, countText, countRight - countWidth - 3, 1,
         countWidth, 21, colour.count, true)
     local plusLabel
     if showGain then
-        plusLabel = label(row, "+", rowWidth - numberWidth - plusWidth - 3, 1,
+        plusLabel = label(row, "+", countRight - numberWidth - plusWidth - 3, 1,
             plusWidth, 21, colour.goal, true)
     end
     local goalLabel = resourceRow.drawGoal(row, count, item.goal, settings,

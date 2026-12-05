@@ -6,10 +6,6 @@ Resource Tracker records supported resources as you gather them, so you can see 
 ## Known Issues
 - Currently waiting for live release for any known issues.
 
-## Additions
-- Planned: (WIP) Progress bar on goals.
-
-
 ## What it tracks
 
 The plugin detects supported gains from your inventory and relevant game messages. It covers Mining, Woodcutting, Fishing, Archaeology, Farming, Divination, Hunter, and Invention resources, along with supported porter deliveries, Invention components, Seren spirit gifts, Player Owned Ports.
@@ -30,8 +26,8 @@ Sort rows by **Recent**, **A-Z**, or **Count**. Some skills also offer additiona
 
 Select a row to open its controls, and select it again to close them:
 
-- Enter a number and select the **Pencil** to correct the count.
-- Enter a number and select the **Star** to set a collection goal. The row then shows your progress toward it; the **Eraser** clears the goal.
+- Select the **Pencil** beside the count to open the **Count** field. Enter the corrected count and press **Enter** or select **Set**. Select the pencil again to cancel.
+- Enter a number in **Goal** and press **Enter** or select the **Star** to set a collection goal. The row shows your progress toward it. Select the **Eraser** to clear the goal.
 - Select the **Pin** to keep the resource above unpinned rows in every sort order. Select it again to unpin.
 - Select the **Circular Arrow** twice to reset the count, or the **Bin** twice to remove the row.
 
@@ -47,7 +43,7 @@ Invention material rows also show **Owned** beneath their controls. This is the 
 
 -The owned amount shows **(MAX)** when it reaches that resource's cap. 200k for Chimes and 999k for the other resources. Trade Goods **(MAX)** at 250. Spending a resource updates the owned amount without reducing the amount tracked as gained by Resource Tracker.
 
--All Ports rows have a **Goal** field, **Star** to set the goal, **Eraser** to clear it, and **Circular Arrow** to reset that row's tracked gains with a second click to confirm. Goal progress uses tracked gains, not Owned stock.
+- All Ports rows have a **Goal** field. Press **Enter** in the field or select the **Star** to set the goal. Select the **Eraser** to clear it or select the **Circular Arrow** twice to reset that row's tracked gains. Goal progress uses tracked gains.
 
 -Use **Reset gains** beside Player Owned Ports in Settings to clear all observed Ports gains while keeping the latest stock amounts and saved goals.
 

@@ -16,6 +16,9 @@ local waitingSettings = {}
 -- replaced the whole record, so panels must also clear their selection.
 local revision = 0
 local generation = 0
+-- Session reports use separate revisions so tracker edits can skip report rebuilds.
+local sessionRevision = 0
+local sessionHistoryRevision = 0
 local portsObserved = false
 -- The client does not expose Lua's standard clock. Logic events run at 50 Hz,
 -- providing the elapsed time used for sessions and items-per-hour calculations.
@@ -23,11 +26,12 @@ local elapsed = 0
 -- Chat messages include a Unix timestamp. It anchors elapsed time to a UTC day
 -- when chat access is available.
 local epochOffset
+local secondsPerDay = 86400
+local cachedUtcDay, cachedUtcDate
 
--- Convert a Unix day to a Gregorian date without relying on the unavailable
+-- Convert days since the Unix epoch to a Gregorian date without the unavailable
 -- Lua os library. Daily history intentionally displays the UTC calendar day.
-local function dayKey(timestamp)
-    local days = timestamp // 86400
+local function dayKey(days)
     local z = days + 719468
     local era = (z >= 0 and z or z - 146096) // 146097
     local doe = z - era * 146097
@@ -44,7 +48,13 @@ end
 -- Use a temporary Today bucket until chat supplies a UTC timestamp.
 local function currentDay()
     if epochOffset then
-        return dayKey(math.floor(epochOffset + elapsed))
+        local utcDay = math.floor(epochOffset + elapsed) // secondsPerDay
+        -- History refreshes can read the same date many times between gains.
+        if utcDay ~= cachedUtcDay then
+            cachedUtcDate = dayKey(utcDay)
+            cachedUtcDay = utcDay
+        end
+        return cachedUtcDate
     end
     -- Inventory-only gains are held in this temporary bucket until a chat
     -- timestamp lets the tracker place them in the current calendar day.
@@ -53,7 +63,7 @@ end
 
 -- Show the session start in UTC, matching the calendar used by daily history.
 local function formatTime(timestamp)
-    local seconds = timestamp % 86400
+    local seconds = timestamp % secondsPerDay
     return string.format("%02d:%02d:%02d UTC", seconds // 3600,
         (seconds // 60) % 60, seconds % 60)
 end
@@ -91,8 +101,8 @@ function trackerState.open(id, displayName)
     -- A gain recorded before the first chat timestamp uses the temporary
     -- Today key. If the timestamp arrived before this record opened, move the
     -- temporary data into the dated entry now.
-    local movedToday = currentDay() ~= "Today"
-        and sessionStats.moveDay(data.session, "Today", currentDay())
+    local day = currentDay()
+    local movedToday = day ~= "Today" and sessionStats.moveDay(data.session, "Today", day)
     -- A saved open session belongs to the previous login. The first tracked
     -- gain after this login establishes the new session's start time.
     sessionStats.close(data.session)
@@ -223,6 +233,8 @@ function trackerState.recordAuto(updates)
         -- Manual corrections only update an item count. Session totals represent
         -- automatic gathering events, so they are recorded only on this path.
         sessionStats.record(data.session, updates, elapsed, currentDay())
+        sessionRevision = sessionRevision + 1
+        sessionHistoryRevision = sessionHistoryRevision + 1
         save()
     end
 end
@@ -359,20 +371,33 @@ function trackerState.getSettings()
     return data.settings
 end
 
--- Add a live active interval and a UTC start time to the current report.
-function trackerState.getSession()
-    local report = sessionStats.current(data.session, elapsed)
+local function withSessionStart(report)
     if report.startedAt and epochOffset then
         report.started = formatTime(math.floor(epochOffset + report.startedAt))
     end
     return report
 end
 
+-- Add a live active interval and a UTC start time to the current report.
+function trackerState.getSession()
+    return withSessionStart(sessionStats.current(data.session, elapsed))
+end
+
+-- Refresh the clock and rates without reading or sorting the session's items.
+function trackerState.getSessionTiming()
+    return withSessionStart(sessionStats.timing(data.session, elapsed))
+end
+
 -- A manual boundary clears only this session. The next tracked gain starts
 -- another report, while daily history and the main tracker keep their totals.
 function trackerState.newSession()
     if not ready then return end
-    if sessionStats.reset(data.session, elapsed) then save() end
+    if sessionStats.reset(data.session, elapsed) then
+        sessionRevision = sessionRevision + 1
+        -- Reset settles the open interval into the day before clearing it.
+        sessionHistoryRevision = sessionHistoryRevision + 1
+        save()
+    end
 end
 
 -- Supply newest-first day labels for the history picker.
@@ -387,10 +412,15 @@ function trackerState.getSessionDay(key)
     return sessionStats.day(data.session, key, elapsed, currentDay())
 end
 
+function trackerState.getSessionDayActiveSeconds(key)
+    return sessionStats.dayActiveSeconds(data.session, key, elapsed, currentDay())
+end
+
 -- Clearing day summaries leaves the current login session running.
 function trackerState.clearHistory()
     if not ready then return end
     sessionStats.clearDays(data.session)
+    sessionHistoryRevision = sessionHistoryRevision + 1
     save()
 end
 
@@ -402,15 +432,14 @@ end
 -- Anchor elapsed ticks to the chat timestamp and date any temporary Today data.
 function trackerState.observeTime(timestamp)
     if type(timestamp) ~= "number" or timestamp <= 0 then return end
-    local previousDay = currentDay()
+    local hadTime = epochOffset ~= nil
     -- Keep the elapsed timer monotonic while correcting its calendar anchor from
     -- the most recent game-message timestamp.
     epochOffset = timestamp - elapsed
-    local updatedDay = currentDay()
     -- Only the undated bucket can be reassigned. A dated bucket is history,
     -- even when a new chat timestamp crosses midnight.
-    if ready and previousDay == "Today"
-        and sessionStats.moveDay(data.session, previousDay, updatedDay) then
+    if ready and not hadTime and sessionStats.moveDay(data.session, "Today", currentDay()) then
+        sessionHistoryRevision = sessionHistoryRevision + 1
         save()
     end
 end
@@ -430,6 +459,14 @@ end
 -- The UI compares revisions to redraw changed data without rebuilding every tick.
 function trackerState.getRevision()
     return revision
+end
+
+function trackerState.getSessionRevision()
+    return sessionRevision
+end
+
+function trackerState.getSessionHistoryRevision()
+    return sessionHistoryRevision
 end
 
 -- A generation change tells panels to discard selections from another login.

@@ -34,6 +34,7 @@ local function snapshot(invType)
     if not inv or not inv.isValid then
         return nil
     end
+    local backpack = invType.id == config.Inv.INV.id
     local items = {}
     local slots = inv:GetSlots()
     -- Empty inventory slots may be holes in the returned array.
@@ -48,7 +49,7 @@ local function snapshot(invType)
                 items[id] = {
                     name = slot.obj.name,
                     count = slot.count,
-                    noted = isNoted(slot.obj)
+                    noted = backpack and isNoted(slot.obj)
                 }
             end
         end
@@ -69,13 +70,14 @@ function inventoryTracker.onUpdated(event)
         return
     end
     local invType = event.inv
+    local invId = invType.id
     local current = snapshot(invType)
     if not current then
-        baselines[invType.id] = nil
+        baselines[invId] = nil
         return
     end
-    local previous = baselines[invType.id]
-    baselines[invType.id] = current
+    local previous = baselines[invId]
+    baselines[invId] = current
     if not previous then
         -- The first population after login or container discovery is never a gain.
         return
@@ -83,6 +85,9 @@ function inventoryTracker.onUpdated(event)
 
     -- Backpack changes, all container losses, and wood-box or metal-bank gains enter packet reconciliation.
     -- Ordinary bank gains are not counted alone, bank losses still identify withdrawals into the backpack.
+    local backpack = invId == config.Inv.INV.id
+    local woodBox = invId == config.Inv.WOODCUTTING_WOODBOX.id
+    local metalBank = invId == config.Inv.METAL_BANK.id
     local ids = {}
     for id in pairs(previous) do ids[id] = true end
     for id in pairs(current) do ids[id] = true end
@@ -90,15 +95,12 @@ function inventoryTracker.onUpdated(event)
         local before = previous[id] and previous[id].count or 0
         local after = current[id] and current[id].count or 0
         local delta = after - before
-        local backpack = invType.id == config.Inv.INV.id
-        local woodBox = invType.id == config.Inv.WOODCUTTING_WOODBOX.id
-        local metalBank = invType.id == config.Inv.METAL_BANK.id
         if (backpack and delta ~= 0) or (not backpack and delta < 0)
             or ((woodBox or metalBank) and delta > 0) then
             local item = current[id] or previous[id]
             decisions.observeInventory({
                 backpack = backpack,
-                containerId = invType.id,
+                containerId = invId,
                 itemId = id,
                 name = item.name,
                 delta = delta,

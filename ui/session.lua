@@ -4,8 +4,8 @@ local sessionCsv = require("Core/sessionCsv")
 local scrollCapture = require("ui/scrollCapture")
 
 local session = {}
--- PrettyUI supplies the movable, resizable window. The report view is rebuilt
--- from its current viewport size, so rows follow the player's window size.
+-- Owns the current session and daily history reports in a resizable window.
+-- Their live clock and rates can update independently of the item rows.
 local window, root, view, parchment
 local capture
 local queue
@@ -17,6 +17,7 @@ local exportText
 local shownGeneration = -1
 local shownRevision = -1
 local shownPage
+local shownHistoryDay, shownActiveSeconds
 local rebuild = false
 local shownWidth, shownHeight = 0, 0
 local startedLabel, statusLabel, activeLabel, totalLabel
@@ -106,6 +107,7 @@ end
 -- Split the available width between the resource name and the two numeric
 -- columns. This avoids squeezing counts into a narrow right-hand strip.
 local function drawTable(report, y)
+    shownActiveSeconds = report.activeSeconds
     local width = view.contentWidth
     local itemWidth = math.floor((width - 10) / 2)
     local countWidth = math.floor((width - 10 - itemWidth) / 2)
@@ -134,6 +136,7 @@ local function drawTable(report, y)
         label(view.content, item.name, 7, y + 1, itemWidth - 2)
         rows[index] = {
             name = item.name,
+            amount = item.count,
             count = label(view.content, formatCount(item.count), countX, y + 1,
                 countWidth, ui.AlignMode.CENTRE),
             rate = label(view.content, rate(item.count, report.activeSeconds), rateX, y + 1,
@@ -145,8 +148,7 @@ local function drawTable(report, y)
 end
 
 -- Reports include the current active interval without persisting every tick.
-local function buildSession()
-    local report = state.getSession()
+local function buildSession(report)
     local y = 4
     label(view.content, "THIS SESSION", 5, y, view.contentWidth - 10, nil, titleColour)
     -- A new session can also be started manually without clearing daily history.
@@ -258,15 +260,16 @@ local function buildHistory()
         view:SetContentHeight(view.root.height)
         return
     end
-    local key = days[historyIndex]
-    local report = state.getSessionDay(key)
+    shownHistoryDay = days[historyIndex]
+    local report = state.getSessionDay(shownHistoryDay)
     local y = drawExport(55)
     label(view.content, "DAILY SUMMARY", 5, y, view.contentWidth - 10, nil, titleColour)
     y = y + 23
     label(view.content, "Total items: " .. formatCount(report.total), 5, y,
         view.contentWidth - 10)
     y = y + 19
-    label(view.content, "Active time: " .. duration(report.activeSeconds), 5, y, view.contentWidth - 10)
+    activeLabel = label(view.content, "Active time: " .. duration(report.activeSeconds),
+        5, y, view.contentWidth - 10)
     y = drawTable(report, y + 24)
     view:SetContentHeight(math.max(view.root.height, y + 4))
 end
@@ -274,9 +277,10 @@ end
 -- SimpleView owns scrolling children, so destroy it before replacing its
 -- parent layer during a page change, resize, or data refresh. Keep the
 -- same page's scroll position when new tracking data refreshes its report.
-local function build()
+local function build(sessionReport)
     local scroll = not exportText and view and page == shownPage and view.scrollY or 0
     startedLabel, statusLabel, activeLabel, totalLabel = nil, nil, nil, nil
+    shownHistoryDay, shownActiveSeconds = nil, nil
     rows = {}
     scrollCapture.destroy(capture, view)
     if root then root:Destroy() end
@@ -311,12 +315,13 @@ local function build()
         x = 18, y = 43, width = width - 36, height = math.max(1, height - 61)
     })
     if page == "session" then
-        buildSession()
+        buildSession(sessionReport or state.getSession())
+        shownRevision = state.getSessionRevision()
     else
         buildHistory()
+        shownRevision = state.getSessionHistoryRevision()
     end
     shownGeneration = state.getGeneration()
-    shownRevision = state.getRevision()
     shownPage = page
     shownWidth, shownHeight = width, height
     view:SetScrollPosition(scroll)
@@ -365,6 +370,16 @@ function session.open(actionQueue)
     session.refresh()
 end
 
+-- Refresh rates when active time or a displayed count changes.
+local function updateActiveTime(activeSeconds)
+    if shownActiveSeconds == activeSeconds then return end
+    shownActiveSeconds = activeSeconds
+    activeLabel.content = "Active time: " .. duration(activeSeconds)
+    for _, row in ipairs(rows) do
+        row.rate.content = rate(row.amount, activeSeconds)
+    end
+end
+
 -- Update live values without replacing the report on every resource gain.
 function session.refresh()
     if not isOpen or not window then return end
@@ -382,23 +397,36 @@ function session.refresh()
     -- Keep the CSV field selected while gathering updates the underlying reports.
     if exportText then return end
     if page == "history" then
-        if shownRevision ~= state.getRevision() then build() end
+        if shownRevision ~= state.getSessionHistoryRevision() then
+            build()
+        elseif shownHistoryDay then
+            updateActiveTime(state.getSessionDayActiveSeconds(shownHistoryDay))
+        end
         return
     end
-    -- Changing text in place avoids flashing the window on each gain.
-    -- Rebuild only when a new resource changes the table's row layout.
-    local report = state.getSession()
-    if #report.items ~= #rows then build(); return end
-    for index, item in ipairs(report.items) do
-        if rows[index].name ~= item.name then build(); return end
-        rows[index].count.content = formatCount(item.count)
-        rows[index].rate.content = rate(item.count, report.activeSeconds)
+
+    local revision = state.getSessionRevision()
+    local timing
+    if shownRevision == revision then
+        timing = state.getSessionTiming()
+    else
+        -- Update counts in place unless the sorted resource names change.
+        local report = state.getSession()
+        if #report.items ~= #rows then build(report); return end
+        for index, item in ipairs(report.items) do
+            local row = rows[index]
+            if row.name ~= item.name then build(report); return end
+            row.amount = item.count
+            row.count.content = formatCount(item.count)
+        end
+        totalLabel.content = "Total items: " .. formatCount(report.total)
+        shownActiveSeconds = nil
+        shownRevision = revision
+        timing = report
     end
-    startedLabel.content = "Started: " .. (report.started or "-")
-    statusLabel.content = "Status: " .. report.status
-    activeLabel.content = "Active time: " .. duration(report.activeSeconds)
-    totalLabel.content = "Total items: " .. formatCount(report.total)
-    shownRevision = state.getRevision()
+    startedLabel.content = "Started: " .. (timing.started or "-")
+    statusLabel.content = "Status: " .. timing.status
+    updateActiveTime(timing.activeSeconds)
 end
 
 function session.raiseScrollCapture()
