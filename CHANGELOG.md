@@ -4,6 +4,8 @@
 
 Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 
+### Additions
+
 - Added Setting: Turn on "Use PrettyUI Side Bar" to switch to the floating panel. In Classic layout, open it from the PrettyUI sidebar. In Modern layout, open it from the PrettyUI ribbon.
 - In Modern layout, unlock your game interface and drag the tracker by its title bar onto a compatible window header or tab strip to dock it.
 - In PrettyUI's Side Bar mode, open Settings from the "Tools" tab. In Plugin Hub mode, open Settings from the "Tools" button in the bottom-right corner.
@@ -19,7 +21,7 @@ Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 
 ## 1.0.0
 
-Resetting Un-Reviewed submitted plugin back to 1.0.0, 1.1.0 will include PrettyUI 1.4.0 features. (See ya on plugin batch 342 and thanks for all the fish)
+Resetting Un-Reviewed submitted plugin to 1.0.0, 1.1.0 will include PrettyUI 1.4.0 features. (See ya on plugin batch 342 and thanks for all the fish)
 
 ## 0.7.0
 
