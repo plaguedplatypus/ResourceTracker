@@ -6,6 +6,6 @@
   "requiredPermissions": ["chatAccess"],
   "optionalPermissions": ["trackingAccess"],
   "requiredDependencies": {
-    "prettyui": 6398181
+    "prettyui": "6398181"
   }
 }

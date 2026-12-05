@@ -9,11 +9,19 @@ Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 - In PrettyUI's Side Bar mode, open Settings from the "Tools" tab. In Plugin Hub mode, open Settings from the "Tools" button in the bottom-right corner.
 - Hide Plugin Hub ribbon is available when the tracker is displayed in the Plugin Hub. It is greyed out while the PrettyUI floating panel is active.
 
+### Changes
+
+- Ports stock refreshes when you enter your port and continues updating during the visit. The first valid balance sets **Owned**, and later increases count as gains.
+
+### Fixes
+
+- Fixed **Owned** staying blank for players whose Ports area shows valid stock while the game’s ownership flag is unset.
+
 ## 1.0.0
 
 Resetting Un-Reviewed submitted plugin back to 1.0.0, 1.1.0 will include PrettyUI 1.4.0 features. (See ya on plugin batch 342 and thanks for all the fish)
 
-## 1.7.0
+## 0.7.0
 
 ### Changes
 
@@ -38,7 +46,7 @@ Resetting Un-Reviewed submitted plugin back to 1.0.0, 1.1.0 will include PrettyU
 - Settings keeps its scroll position when you change an option, so controls near the bottom stay in view.
 - Resource Tracker tooltips stay above the PrettyUI sidebar in Classic layout, even when the resource list fits without a scrollbar.
 
-## 1.6.2
+## 0.6.2
 
 ### Changes
 
@@ -57,7 +65,7 @@ Resetting Un-Reviewed submitted plugin back to 1.0.0, 1.1.0 will include PrettyU
 
 - Fixed a logout error that could occur if Resource Tracker tried to refresh its windows after the game interface closed.
 
-## 1.6.1
+## 0.6.1
 
 Tracker panel and settings
 - Updated to use PrettyUI 1.3.3+ automatic components.
@@ -85,7 +93,7 @@ Session and daily history
 - Export Day, below Clear history, exports the date selected in the Daily History dropdown.
 - Both exports include resource counts, active gathering time in seconds, and items per hour. Click the CSV field, then press Ctrl+A and Ctrl+C to copy it.
 
-## 1.6.0
+## 0.6.0
 
 - Added Player Owned Ports tracking. 
 - The ANCHOR tab groups Ports Resources, Trade Goods, and Ship Rewards.
@@ -102,7 +110,7 @@ Session and daily history
 - Added an optional transparent overlay for recent tracker items. Choose 4–10 rows (default 7) and Shift+drag to save its position for your character.
 - Added a 25% dark backdrop option for the overlay, off by default.
 
-## 1.5.1
+## 0.5.1
 
 - Replaced the ALL text tab with a backpack icon.
 - Its hover text now reads "All Items", the Spirits tab now reads "Seren Spirits".
@@ -111,31 +119,31 @@ Session and daily history
 - Updated the ribbon toggle to show a gold eye when the ribbon is visible and a gray eye when hidden. 
 - Known limitation: Ribbon visibility still resets when the Plugin Hub rebuilds during resizing.
 
-## 1.5.0
+## 0.5.0
 
 - Made trackingAccess optional. chatAccess remains required. Saves prefer the tracking ID and use a linked character name when tracking permission is unavailable.
 - Added 'Saved Profiles' recovery. Players can find local saves and copy it to their current character’s profile.
 - Added 'Delete all data' for Resource Tracker’s records and characters.
 - Fixed a UI component ID limit.
 
-## 1.4.0
+## 0.4.0
 
 - Added a settings button to Resource Tracker’s footer
 - Added a standalone Resource Tracker settings window, replacing the plugin’s settings entry in Plugin Hub’s Manage page
 - Updated tooltips for the footer buttons, tabs, long item names, and item controls with smaller text and cleaner positioning
 
-## 1.3.0
+## 0.3.0
 
 - Fixed issue on rebuilding the plugin panel on resize.
 - Added a toggle button to the Button_Layer of the plugin hub to [hide/show] the plugin ribbon icons.
 
-## 1.2.0
+## 0.2.0
 
 - Long resource names now show in a hover tooltip instead of scrolling.
 - Fixed a UI ID limit error that could prevent the tracker panel from opening.
 - Removed some unused fields.
 
-## 1.1.4
+## 0.1.6
 
 - Added Splintering arrow tips to Woodcutting tracking.
 - Added Deathspore arrow tips to Mining tracking.
@@ -144,7 +152,7 @@ Session and daily history
 - Added Show Artefacts to hide artefact rows without deleting counts.
 - Added two-click clearing for individual skill tabs while retaining session and daily history.
 
-## 1.1.3
+## 0.1.5
 
 - Added 'New session' button to start a new session any time from the 'This Session' window.
 - Added clearer rate information on the session window.
@@ -153,19 +161,19 @@ Session and daily history
 - Replaced cycling group filters with a dropdown, ordered Archaeology sites by level, and moved “Other” and “Rare finds” to the end.
 - Added Tetracompass pieces and Complete tomes to the Archaeology catalog.
 
-## 1.1.2
+## 0.1.4
 
 - Added background to session window.
 - Added missing items from the Seren Spirit gifts catalog
 - Changed filters for woodcutting
 
-## 1.1.1
+## 0.1.3
 
 - Fixed a row render error when closing the plugin hub window
 - Added a 'Pin to top' option for item rows
 - Added information icons on the sessions window
 
-## 1.1.0
+## 0.1.2
 
 - Moved session and daily history into a window opened from a new tab.
 - Tab tooltips were improved.
@@ -175,13 +183,13 @@ Session and daily history
 
 - Saved Profiles shows the current character’s name in a read-only field when there are no other profiles to choose from. The field shows **Loading profile…** while character data loads.
 
-## 1.0.1
+## 0.1.1
 
 - Fixed Boon of Crondis and metal-bank reward counting.
 - Added wood-box gains without double-counting transfers.
 - Updated resource IDs and item icons.
 - Fixed daily history selection and improved panel layout.
 
-## 1.0.0
+## 0.1.0
 
 - initial release

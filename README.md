@@ -39,7 +39,7 @@ Invention material rows also show **Owned** beneath their controls. This is the 
 
 -Choose the **anchor tab** for Player Owned Ports. Use its group picker to show **All groups**, **Ports Resources**, **Trade Goods**, or **Ship Rewards**. 
 
--The tab reads your Ports stock directly, you do not need to open the Ports Resources panel. Each stock row shows the gains observed by Resource Tracker; select it to view the current **Owned** amount. 
+-The tracker reads your stock while you are inside your port. You can close the game's Ports Resources panel. The first read of each visit refreshes **Owned**, and later increases count as gains. Select a stock row to see its last observed **Owned** amount.
 
 -The owned amount shows **(MAX)** when it reaches that resource's cap. 200k for Chimes and 999k for the other resources. Trade Goods **(MAX)** at 250. Spending a resource updates the owned amount without reducing the amount tracked as gained by Resource Tracker.
 

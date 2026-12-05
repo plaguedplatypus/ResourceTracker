@@ -1,9 +1,12 @@
+-- Reads and displays stock while the player visits their port.
 local catalog = require("catalog/resourceCatalog")
 local state = require("ui/trackerState")
 local itemEditor = require("ui/itemEditor")
 local resourceRow = require("ui/resourceRow")
 
 local ports = {}
+local portMapSquareX, portMapSquareZ = 69, 117
+local visitingPort = false
 
 -- These are the resource labels in the game's Ports panel, reading each row
 -- from left to right as shown by the two-column Resources display.
@@ -59,32 +62,42 @@ local function formatCount(value)
     return digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
--- Return stock by name only when all sixteen client values are available.
+-- Read balances after confirming the player is in the port. POP_OWNED can
+-- be zero while the client exposes valid stock in the Ports resources panel.
 local function readStock()
-    -- Wait for the player's Ports save instead of treating login defaults as
-    -- real zero stock. These variables remain readable with the panel closed.
-    if var.VarPlayer.POP_OWNED.value ~= 1 then return nil end
     local stock = {}
     for _, section in ipairs(groups) do
         if section.varPrefix then
             for index, name in ipairs(section.names) do
                 local config = var.VarPlayer[section.varPrefix .. index]
                 local amount = config and config.value
-                if type(amount) ~= "number" or amount < 0 or amount % 1 ~= 0 then
-                    return nil
+                if type(amount) == "number" and amount >= 0 and amount % 1 == 0 then
+                    stock[name] = amount
                 end
-                stock[name] = amount
             end
         end
     end
     return stock
 end
 
--- Establish a complete baseline before later stock increases count as gains.
+local function isInPort()
+    if not World.IsRegion() then return false end
+    local player = Player.GetEntity()
+    if not player or not player.isValid then return false end
+    -- Each visit can use a different instance coordinate. Match the port's source map square.
+    local source = World.GetRegionSourceForCoordGrid(player.coordGrid)
+    return source and source.mapSquareX == portMapSquareX and source.mapSquareZ == portMapSquareZ
+end
+
 function ports.poll()
+    if not isInPort() then
+        if visitingPort then state.endPortsVisit() end
+        visitingPort = false
+        return
+    end
+    visitingPort = true
     if not state.isReady() then return end
-    local stock = readStock()
-    if stock then state.observePorts(stock) end
+    state.observePorts(readStock())
 end
 
 function ports.clearSelection()

@@ -19,7 +19,7 @@ local generation = 0
 -- Session reports use separate revisions so tracker edits can skip report rebuilds.
 local sessionRevision = 0
 local sessionHistoryRevision = 0
-local portsObserved = false
+local portsObserved = {}
 -- The client does not expose Lua's standard clock. Logic events run at 50 Hz,
 -- providing the elapsed time used for sessions and items-per-hour calculations.
 local elapsed = 0
@@ -97,7 +97,7 @@ function trackerState.open(id, displayName)
     end
     data, accountId, trackedId, linkedName, ready = loaded, account, idText,
         linked and name or nil, true
-    portsObserved = false
+    portsObserved = {}
     -- A gain recorded before the first chat timestamp uses the temporary
     -- Today key. If the timestamp arrived before this record opened, move the
     -- temporary data into the dated entry now.
@@ -118,7 +118,7 @@ end
 
 local function resetData()
     data = { items = {}, ports = {}, order = 0, settings = {}, session = { days = {} } }
-    portsObserved = false
+    portsObserved = {}
     elapsed, epochOffset = 0, nil
     generation = generation + 1
     revision = revision + 1
@@ -158,7 +158,7 @@ function trackerState.restoreProfile(account, target)
     sessionStats.close(loaded.session)
     if not persistence.save(loaded, accountId) then return false end
     data = loaded
-    portsObserved = false
+    portsObserved = {}
     generation = generation + 1
     revision = revision + 1
     return true
@@ -313,8 +313,9 @@ function trackerState.getItems()
 end
 
 -- Ports displays its current stock separately from gathered item counts.
--- A complete panel read updates all stocks together; only later increases
--- during this login count as gains. Spending and the daily Chimes drop to
+-- Each resource starts counting gains after its first valid read this visit.
+-- This prevents a late value from counting against a balance saved earlier.
+-- Spending and the daily Chimes drop to
 -- 200,000 never subtract from gains. Hard-capped stock can hide rewards that
 -- produce no visible increase (999,999 resources; 250 trade goods).
 function trackerState.observePorts(amounts)
@@ -327,16 +328,21 @@ function trackerState.observePorts(amounts)
             data.ports[name] = item
             changed = true
         elseif item.owned ~= amount then
-            if portsObserved and item.owned and amount > item.owned then
+            if portsObserved[name] and item.owned and amount > item.owned then
                 item.gained = item.gained + amount - item.owned
             end
             item.owned = amount
             changed = true
         end
+        portsObserved[name] = true
     end
-    portsObserved = true
     if changed then save() end
     return changed
+end
+
+-- Keep the last owned balances for display, and start fresh baselines next visit.
+function trackerState.endPortsVisit()
+    portsObserved = {}
 end
 
 function trackerState.getPorts()

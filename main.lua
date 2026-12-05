@@ -82,7 +82,6 @@ Event.GameStateChanged.Subscribe("resourceTrackerGameStateChanged", function(eve
     end
     inGame = true
     openData()
-    ports.poll()
     panel.refresh()
     settingsPanel.refresh()
     session.refresh()
