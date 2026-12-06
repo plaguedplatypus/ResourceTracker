@@ -43,6 +43,13 @@ return {
         ["Raw green blubber jellyfish"] = 42256,
         ["Raw blue blubber jellyfish"] = 42265,
         ["Raw sailfish"] = 42249,
+        ["Barrel of bait"] = 42283,
+        ["Broken fishing rod"] = 42284,
+        ["Tangled fishbowl"] = 42285,
+        ["Message in a bottle"] = 42282,
+        ["Fishing notes"] = 42286,
+        ["Uncharted island map"] = 42274,
+        ["Uncharted island map (red)"] = 42275,
     },
 
     ["The Arc"] = {
