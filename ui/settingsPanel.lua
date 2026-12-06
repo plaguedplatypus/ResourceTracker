@@ -409,7 +409,7 @@ function settingsPanel.open(actionQueue)
     queue = actionQueue
     if not scrollCapture.open(window, {
         title = "Resource Tracker settings",
-        x = -305, y = -200, width = 600, height = 460, resizable = false
+        x = -305, y = -200, width = 600, height = 510, resizable = false
     }) then return end
     armedSkill, profileAction, selectedAccount, profileError = nil, nil, nil, nil
     needsBuild = true
