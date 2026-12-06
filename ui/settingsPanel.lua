@@ -6,10 +6,9 @@ local scrollCapture = require("ui/scrollCapture")
 
 local settingsPanel = {}
 -- Keep the settings form in its own window so the ribbon button can open it.
-local window, root, view, queue
-local capture
+local window = {}
+local root, view, queue
 local headingTips = {}
-local isOpen = false
 local armedSkill, profileAction, selectedAccount, profileError, needsBuild
 local shownGeneration = -1
 
@@ -86,14 +85,9 @@ local function build()
         shownGeneration = generation
     end
     destroyHeadingTips()
-    scrollCapture.destroy(capture, view)
-    if root then root:Destroy() end
-    local width, height = window.viewport.width, window.viewport.height
-    -- Inherit category zero so the nested view can use PrettyUI's allocator.
-    root = ui.Layer.new(window.content)
-    root:SetSize(width, height)
+    local width, height
+    root, width, height = scrollCapture.rebuildContent(window, root, view)
     local bottomY = height - 85
-    capture = scrollCapture.attach(root)
     view = prettyui.SimpleView.new(root, {
         categoryID = "auto",
         x = 2, y = 2, width = width - 4, height = math.max(1, bottomY - 6),
@@ -413,59 +407,38 @@ end
 -- Reopen the same movable window so its position and size survive closing it.
 function settingsPanel.open(actionQueue)
     queue = actionQueue
-    if not window then
-        -- The plugin layer has its own ID namespace, avoiding game-area collisions.
-        local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
-        if not parent then return end
-        window = prettyui.Window.new(parent, {
-            categoryID = "auto",
-            title = "Resource Tracker settings",
-            x = -305, y = -200, xAnchor = 0.5, yAnchor = 0.5,
-            width = 600, height = 460,
-            resizable = false,
-            -- Let players move the Settings window in the fixed Classic layout.
-            respectInterfaceLock = false,
-            scrollable = false,
-            onClose = function()
-                isOpen = false
-                scrollCapture.setVisible(capture, false)
-            end
-        })
-    end
+    if not scrollCapture.open(window, {
+        title = "Resource Tracker settings",
+        x = -305, y = -200, width = 600, height = 460, resizable = false
+    }) then return end
     armedSkill, profileAction, selectedAccount, profileError = nil, nil, nil, nil
     needsBuild = true
-    isOpen = true
-    window:Show()
     settingsPanel.refresh()
 end
 
 -- Reflow the form after settings edits or a window resize.
 function settingsPanel.refresh()
-    if not isOpen or not window then return end
-    if not ui.Interfaces:GetInterface(window.interfaceID) then
+    if not window.isOpen then return end
+    local frame = window.frame
+    if not ui.Interfaces:GetInterface(frame.interfaceID) then
         settingsPanel.destroy()
         return
     end
     if needsBuild or not view or shownGeneration ~= state.getGeneration()
-        or root.width ~= window.viewport.width
-        or root.height ~= window.viewport.height then build() end
+        or root.width ~= frame.viewport.width or root.height ~= frame.viewport.height then build() end
 end
 
 function settingsPanel.raiseScrollCapture()
-    if isOpen then scrollCapture.raise(capture, view) end
+    scrollCapture.raise(window, view)
 end
 
 -- Destroy the form before its window when the plugin unloads.
 function settingsPanel.destroy()
     destroyHeadingTips()
-    scrollCapture.destroy(capture, view)
-    capture = nil
-    if root and window and ui.Interfaces:GetInterface(window.interfaceID) then root:Destroy() end
-    if window then window:Destroy() end
-    window, root, view, queue, armedSkill, profileAction, selectedAccount,
-        profileError, needsBuild = nil, nil, nil, nil, nil, nil, nil, nil, nil
+    scrollCapture.destroyWindow(window, root, view)
+    root, view, queue, armedSkill, profileAction, selectedAccount,
+        profileError, needsBuild = nil, nil, nil, nil, nil, nil, nil, nil
     shownGeneration = -1
-    isOpen = false
 end
 
 return settingsPanel

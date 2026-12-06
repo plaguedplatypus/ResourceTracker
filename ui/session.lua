@@ -6,10 +6,9 @@ local scrollCapture = require("ui/scrollCapture")
 local session = {}
 -- Owns the current session and daily history reports in a resizable window.
 -- Their live clock and rates can update independently of the item rows.
-local window, root, view, parchment
-local capture
+local window = {}
+local root, view, parchment
 local queue
-local isOpen = false
 local page = "session"
 local historyIndex = 1
 local historyClearArmed = false
@@ -65,7 +64,7 @@ local function addExportButton(owner, text, x, y, width, enabled, getReport)
     local generation = state.getGeneration()
     prettyui.SimpleButton.new(owner, text, function()
         queue(function()
-            if not isOpen or root ~= buttonRoot or page ~= buttonPage
+            if not window.isOpen or root ~= buttonRoot or page ~= buttonPage
                 or state.getGeneration() ~= generation then return end
             local period, report = getReport()
             if not report or #report.items == 0 then return end
@@ -282,13 +281,8 @@ local function build(sessionReport)
     startedLabel, statusLabel, activeLabel, totalLabel = nil, nil, nil, nil
     shownHistoryDay, shownActiveSeconds = nil, nil
     rows = {}
-    scrollCapture.destroy(capture, view)
-    if root then root:Destroy() end
-    parchment = nil
-    local width, height = window.viewport.width, window.viewport.height
-    root = ui.Layer.new(window.content)
-    root:SetSize(width, height)
-    capture = scrollCapture.attach(root)
+    local width, height
+    root, width, height = scrollCapture.rebuildContent(window, root, view)
     -- The in-game parchment sprite stays behind the report as the PrettyUI
     -- viewport changes size; the view keeps its own scrolling and clipping.
     parchment = ui.Sprite.new(root)
@@ -331,9 +325,10 @@ end
 -- Follow PrettyUI's live viewport while dragging a window edge. The report
 -- keeps its slower redraw schedule; only the background changes each tick.
 function session.resize()
-    if not isOpen or not window or not root or not parchment then return end
-    if not ui.Interfaces:GetInterface(window.interfaceID) then return end
-    local width, height = window.viewport.width, window.viewport.height
+    if not window.isOpen or not root or not parchment then return end
+    local frame = window.frame
+    if not ui.Interfaces:GetInterface(frame.interfaceID) then return end
+    local width, height = frame.viewport.width, frame.viewport.height
     if root.width == width and root.height == height then return end
     root:SetSize(width, height)
     parchment:SetSize(width - 4, height - 29)
@@ -342,31 +337,13 @@ end
 -- Reopen the same draggable window so its player-chosen position is retained.
 function session.open(actionQueue)
     queue = actionQueue
-    if not window then
-        -- The plugin layer has its own ID namespace, avoiding game-area collisions.
-        local parent = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
-        if not parent then return end
-        window = prettyui.Window.new(parent, {
-            categoryID = "auto",
-            title = "Resource Tracker session",
-            x = -215, y = -185, xAnchor = 0.5, yAnchor = 0.5,
-            width = 430, height = 370,
-            resizable = true, minWidth = 330, minHeight = 240,
-            -- Let players move the Session window in the fixed Classic layout.
-            respectInterfaceLock = false,
-            scrollable = false,
-            -- Closing hides the report while keeping the window for later use.
-            onClose = function()
-                isOpen = false
-                scrollCapture.setVisible(capture, false)
-                if exportText then exportText, rebuild = nil, true end
-            end
-        })
-        rebuild = true
-    end
-    isOpen = true
-    window:Show()
-    scrollCapture.setVisible(capture, true)
+    if not scrollCapture.open(window, {
+        title = "Resource Tracker session",
+        x = -215, y = -185, width = 430, height = 370,
+        resizable = true, minWidth = 330, minHeight = 240
+    }, function()
+        if exportText then exportText, rebuild = nil, true end
+    end) then return end
     session.refresh()
 end
 
@@ -382,15 +359,16 @@ end
 
 -- Update live values without replacing the report on every resource gain.
 function session.refresh()
-    if not isOpen or not window then return end
-    if not ui.Interfaces:GetInterface(window.interfaceID) then
+    if not window.isOpen then return end
+    local frame = window.frame
+    if not ui.Interfaces:GetInterface(frame.interfaceID) then
         session.destroy()
         return
     end
     local generationChanged = shownGeneration ~= state.getGeneration()
     if generationChanged then exportText = nil end
     if rebuild or not view or generationChanged
-        or shownWidth ~= window.viewport.width or shownHeight ~= window.viewport.height then
+        or shownWidth ~= frame.viewport.width or shownHeight ~= frame.viewport.height then
         build()
         return
     end
@@ -430,18 +408,14 @@ function session.refresh()
 end
 
 function session.raiseScrollCapture()
-    if isOpen then scrollCapture.raise(capture, view) end
+    scrollCapture.raise(window, view)
 end
 
 -- Release the report and window when the plugin unloads.
 function session.destroy()
-    scrollCapture.destroy(capture, view)
-    capture = nil
-    if root and window and ui.Interfaces:GetInterface(window.interfaceID) then root:Destroy() end
-    if window then window:Destroy() end
-    window, root, view, parchment = nil, nil, nil, nil
+    scrollCapture.destroyWindow(window, root, view)
+    root, view, parchment = nil, nil, nil
     exportText = nil
-    isOpen = false
 end
 
 return session

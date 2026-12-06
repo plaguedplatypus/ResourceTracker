@@ -14,6 +14,8 @@ Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 ### Changes
 
 - Ports stock refreshes when you enter your port and continues updating during the visit. The first valid balance sets **Owned**, and later increases count as gains.
+- Expanded resource and Ports rows now share their layout and scrolling code, so future updates to editor borders and scroll behavior apply to both tabs together.
+- Settings and Session now share their floating-window setup and scrollbar cleanup, so future window handling fixes can apply to both panels together.
 
 ### Fixes
 

@@ -48,15 +48,6 @@ local titleColour = Vector4.new(0.95, 0.78, 0.43, 1)
 local selectedOutline = Vector4.new(0.82, 0.61, 0.25, 1)
 local selected, shownGeneration
 
-local function outlineEdge(owner, x, y, width, height)
-    local edge = ui.Rectangle.new(owner)
-    edge:SetPos(x, y)
-    edge:SetSize(width, height)
-    edge.fill = true
-    edge.colour = selectedOutline
-    edge.clickthrough = true
-end
-
 local function formatCount(value)
     local digits = string.format("%.0f", value)
     return digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
@@ -123,7 +114,6 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
             visible[#visible + 1] = section
         end
     end
-    local ownedHeight = itemEditor.ownedHeight
     local height = 4 + #visible * 18
     local selectedVisible = false
     for _, section in ipairs(visible) do
@@ -134,7 +124,7 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
             if name == selected then
                 selectedVisible = true
                 height = height + itemEditor.height
-                    + (section.id == "ships" and 0 or ownedHeight)
+                    + (section.id == "ships" and 0 or itemEditor.ownedHeight)
             end
         end
     end
@@ -167,18 +157,12 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
             local itemKey = shipReward and catalog.makeKey("ports", name)
             local item = shipReward and items[itemKey] or stock[name]
             local goal = item and item.goal
-            local baseHeight = resourceRow.getHeight(goal, settings)
+            local rowHeight = resourceRow.getHeight(goal, settings)
             local expanded = selected == name
             local row = ui.Layer.new(view.content, 200 + (index - 1) % 32)
             row:SetPos(2, y)
-            row:SetSize(width, baseHeight)
-            if expanded then
-                local background = ui.Rectangle.new(row)
-                background:SetSize(width, baseHeight)
-                background.fill = true
-                background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
-                background.clickthrough = true
-            end
+            row:SetSize(width, rowHeight)
+            if expanded then itemEditor.drawBackground(row, width, rowHeight) end
             local objectId = shipReward and (item and item.itemId
                 or catalog.find(name, "ports").itemId)
             local spriteId = showIcons and (sprites[name]
@@ -229,60 +213,42 @@ function ports.draw(view, group, settings, attachNameTip, editContext, revealSel
                 return true
             end
             row:Subscribe(ui.Hook.ONCLICK, toggle)
-            local rowHeight = baseHeight
             if expanded then
-                local editor = itemEditor.draw(view.content, y + rowHeight, width,
-                    editContext, {
-                        goal = item and item.goal,
-                        setGoal = function(goal)
-                            if shipReward then
-                                state.setGoal(itemKey, goal)
-                            else
-                                state.setPortGoal(name, goal)
-                            end
-                        end,
-                        reset = function()
-                            if shipReward then
-                                state.setCount(itemKey, 0)
-                            else
-                                state.resetPort(name)
-                            end
-                        end,
-                        close = ports.clearSelection
-                    })
-                outlineEdge(editor, 0, 0, 1, itemEditor.height)
-                outlineEdge(editor, width - 1, 0, 1, itemEditor.height)
-                rowHeight = rowHeight + itemEditor.height
-                if shipReward then
-                    outlineEdge(editor, 0, itemEditor.height - 1, width, 1)
-                else
+                local ownedText
+                if not shipReward then
                     -- The game-owned amount sits below the goal and reset controls.
                     local owned = item and item.owned
                     local cap = section.id == "trade" and 250
                         or (name == "Chimes" and 200000 or 999999)
-                    local detailText = "Owned: " .. (owned and formatCount(owned) or "-")
-                    if owned == cap then detailText = detailText .. " (MAX)" end
-                    local detail = itemEditor.drawOwned(view.content,
-                        y + rowHeight, width, detailText, toggle)
-                    outlineEdge(detail, 0, 0, 1, ownedHeight)
-                    outlineEdge(detail, width - 1, 0, 1, ownedHeight)
-                    outlineEdge(detail, 0, ownedHeight - 1, width, 1)
-                    rowHeight = rowHeight + ownedHeight
+                    ownedText = "Owned: " .. (owned and formatCount(owned) or "-")
+                    if owned == cap then ownedText = ownedText .. " (MAX)" end
                 end
-                -- The row is raised above the scroll content, so its outline
-                -- must be drawn inside that layer to keep every edge bright.
-                outlineEdge(row, 0, 0, width, 1)
-                outlineEdge(row, 0, 0, 1, baseHeight)
-                outlineEdge(row, width - 1, 0, 1, baseHeight)
-                selectedBottom = y + rowHeight
+                selectedBottom = itemEditor.drawExpanded(row, y, width, rowHeight, editContext, {
+                    outlineColour = selectedOutline, owned = ownedText, toggle = toggle,
+                    goal = goal,
+                    setGoal = function(goal)
+                        if shipReward then
+                            state.setGoal(itemKey, goal)
+                        else
+                            state.setPortGoal(name, goal)
+                        end
+                    end,
+                    reset = function()
+                        if shipReward then
+                            state.setCount(itemKey, 0)
+                        else
+                            state.resetPort(name)
+                        end
+                    end,
+                    close = ports.clearSelection
+                })
+                y = selectedBottom
+            else
+                y = y + rowHeight
             end
-            y = y + rowHeight
         end
     end
-    if revealSelected and selectedBottom and selectedBottom > scroll + view.root.height then
-        scroll = selectedBottom - view.root.height + 3
-    end
-    view:SetScrollPosition(scroll)
+    itemEditor.restoreScroll(view, scroll, revealSelected and selectedBottom)
 end
 
 return ports

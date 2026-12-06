@@ -1,4 +1,4 @@
--- Owns the expanded resource controls and their unsaved count and goal inputs.
+-- Owns the shared expanded row layout, controls, and unsaved inputs.
 local compactTooltip = require("ui/compactTooltip")
 
 local itemEditor = { height = 47, ownedHeight = 24, countButtonWidth = 20 }
@@ -38,6 +38,14 @@ end
 -- Ordinary resource editors add a count field only while the pencil is active.
 function itemEditor.getHeight()
     return itemEditor.height + (countDraft ~= nil and countFieldHeight or 0)
+end
+
+function itemEditor.drawBackground(layer, width, height)
+    local background = ui.Rectangle.new(layer)
+    background:SetSize(width, height)
+    background.fill = true
+    background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
+    background.clickthrough = true
 end
 
 local function registerTooltipContext(layer, context)
@@ -86,20 +94,14 @@ function itemEditor.drawCountButton(row, width, context, isSelected)
     attachTip(button.root, countDraft == nil and "Edit count" or "Close count input")
 end
 
--- Normal resources supply every action. Ports supplies goal and reset only.
--- The editor owns the shared layout while each tab owns its saved values.
-function itemEditor.draw(owner, y, width, context, options)
+local function drawControls(owner, y, width, context, options)
     local showCount = options.setCount and countDraft ~= nil
     local goalY = showCount and countFieldHeight or 0
     local height = itemEditor.height + goalY
     local layer = ui.Layer.new(owner)
     layer:SetPos(2, y)
     layer:SetSize(width, height)
-    local background = ui.Rectangle.new(layer)
-    background:SetSize(width, height)
-    background.fill = true
-    background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
-    background.clickthrough = true
+    itemEditor.drawBackground(layer, width, height)
     local attachTip = registerTooltipContext(layer, context)
     -- PrettyUI's default top inset pushes text down in these compact fields.
     local fieldMargin = ui.Margin.new(8, 0, 8, 0)
@@ -227,19 +229,15 @@ function itemEditor.draw(owner, y, width, context, options)
         end, width - 22, false, 20)
         if armed == "remove" then remove.root.colour = Vector4.new(1, 0.18, 0.12, 1) end
     end
-    return layer
+    return layer, height
 end
 
 -- Stock and Invention material balances sit below the editable controls.
-function itemEditor.drawOwned(owner, y, width, value, onClick)
+local function drawOwned(owner, y, width, value, onClick)
     local detail = ui.Layer.new(owner)
     detail:SetPos(2, y)
     detail:SetSize(width, itemEditor.ownedHeight)
-    local background = ui.Rectangle.new(detail)
-    background:SetSize(width, itemEditor.ownedHeight)
-    background.fill = true
-    background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
-    background.clickthrough = true
+    itemEditor.drawBackground(detail, width, itemEditor.ownedHeight)
     if onClick then detail:Subscribe(ui.Hook.ONCLICK, onClick) end
     local label = ui.Text.new(detail)
     label:SetPos(6, 1)
@@ -250,6 +248,50 @@ function itemEditor.drawOwned(owner, y, width, value, onClick)
     label.maxLines = 1
     label.clickthrough = true
     return detail
+end
+
+local function outlineEdge(owner, colour, x, y, width, height)
+    local edge = ui.Rectangle.new(owner)
+    edge:SetPos(x, y)
+    edge:SetSize(width, height)
+    edge.fill = true
+    edge.colour = colour
+    edge.clickthrough = true
+end
+
+-- Each tab supplies its edit actions and optional Owned text. Return the
+-- bottom of the full selection so the list can scroll it into view.
+function itemEditor.drawExpanded(row, y, width, rowHeight, context, options)
+    local owner = context.list.content
+    local editor, editorHeight = drawControls(owner, y + rowHeight, width, context, options)
+    local bottom = y + rowHeight + editorHeight
+    local colour = options.outlineColour
+
+    -- Draw each edge on its own layer so the raised row cannot cover it.
+    outlineEdge(row, colour, 0, 0, width, 1)
+    outlineEdge(row, colour, 0, 0, 1, rowHeight)
+    outlineEdge(row, colour, width - 1, 0, 1, rowHeight)
+    outlineEdge(editor, colour, 0, 0, 1, editorHeight)
+    outlineEdge(editor, colour, width - 1, 0, 1, editorHeight)
+    if options.owned then
+        local height = itemEditor.ownedHeight
+        local detail = drawOwned(owner, bottom, width, options.owned, options.toggle)
+        outlineEdge(detail, colour, 0, 0, 1, height)
+        outlineEdge(detail, colour, width - 1, 0, 1, height)
+        outlineEdge(detail, colour, 0, height - 1, width, 1)
+        return bottom + height
+    end
+    outlineEdge(editor, colour, 0, editorHeight - 1, width, 1)
+    return bottom
+end
+
+-- Keep the previous position unless an editor action asks to reveal its bottom.
+function itemEditor.restoreScroll(view, scroll, revealBottom)
+    local height = view.root.height
+    if revealBottom and revealBottom > scroll + height then
+        scroll = revealBottom - height + 3
+    end
+    view:SetScrollPosition(scroll)
 end
 
 return itemEditor

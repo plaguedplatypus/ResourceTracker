@@ -206,15 +206,6 @@ end
 
 local drawRows
 
-local function outlineEdge(owner, x, y, width, height)
-    local edge = ui.Rectangle.new(owner)
-    edge:SetPos(x, y)
-    edge:SetSize(width, height)
-    edge.fill = true
-    edge.colour = selectedOutline
-    edge.clickthrough = true
-end
-
 -- Keep PrettyUI's scroll view alive. Recreating it during a server update
 -- can collide with its nested dynamic layers before the client releases
 -- the old viewport. Delete only the resource rows instead.
@@ -253,7 +244,6 @@ drawRows = function(settings, revealSelected)
     end
     ports.clearSelection()
     local scroll = list.scrollY
-    local height = list.root.height
     list.content:DeleteAll()
     local entries = itemsFor(settings, current, activeGroup)
     local showArtefactSection = current == "archaeology"
@@ -310,13 +300,7 @@ drawRows = function(settings, revealSelected)
         local row = ui.Layer.new(list.content, 200 + (index - 1) % 32)
         row:SetPos(2, rowY)
         row:SetSize(rowWidth, rowHeight)
-        if isExpanded then
-            local background = ui.Rectangle.new(row)
-            background:SetSize(rowWidth, rowHeight)
-            background.fill = true
-            background.colour = Vector4.new(0.10, 0.085, 0.06, 0.7)
-            background.clickthrough = true
-        end
+        if isExpanded then itemEditor.drawBackground(row, rowWidth, rowHeight) end
         local name, nameX, nameWidth = resourceRow.draw(row, item, settings,
             rowWidth, isExpanded and selectedRowOptions or rowOptions, entry.definition)
         attachNameTip(row, name, nameX, nameWidth)
@@ -341,45 +325,27 @@ drawRows = function(settings, revealSelected)
                     and editContext.isCurrent(editContext.root, editContext.list)
             end
             itemEditor.drawCountButton(row, rowWidth, editContext, isSelected)
-            local editor = itemEditor.draw(list.content, rowY + rowHeight,
-                rowWidth, editContext, {
-                    goal = item.goal, pinned = item.pinned,
-                    isSelected = isSelected,
-                    setCount = function(amount) state.setCount(itemKey, amount) end,
-                    setGoal = function(goal) state.setGoal(itemKey, goal) end,
-                    pin = function() state.setPinned(itemKey, not item.pinned) end,
-                    reset = function() state.setCount(itemKey, 0) end,
-                    remove = function() state.remove(itemKey) end,
-                    close = function() selected = nil end
-                })
-            -- Each edge draws over its own fill; the raised row would cover
-            -- the top of an outline attached to the scroll content.
-            outlineEdge(row, 0, 0, rowWidth, 1)
-            outlineEdge(row, 0, 0, 1, rowHeight)
-            outlineEdge(row, rowWidth - 1, 0, 1, rowHeight)
-            outlineEdge(editor, 0, 0, 1, editorHeight)
-            outlineEdge(editor, rowWidth - 1, 0, 1, editorHeight)
-            rowHeight = rowHeight + editorHeight
+            local ownedText
             if item.skill == "invention" then
                 shownOwned = readMaterialOwned(item.name)
-                local detail = itemEditor.drawOwned(list.content,
-                    rowY + rowHeight, rowWidth,
-                    "Owned: " .. formatOwned(shownOwned), toggle)
-                outlineEdge(detail, 0, 0, 1, itemEditor.ownedHeight)
-                outlineEdge(detail, rowWidth - 1, 0, 1, itemEditor.ownedHeight)
-                outlineEdge(detail, 0, itemEditor.ownedHeight - 1, rowWidth, 1)
-                rowHeight = rowHeight + itemEditor.ownedHeight
-            else
-                outlineEdge(editor, 0, editorHeight - 1, rowWidth, 1)
+                ownedText = "Owned: " .. formatOwned(shownOwned)
             end
-            selectedBottom = rowY + rowHeight
+            selectedBottom = itemEditor.drawExpanded(row, rowY, rowWidth, rowHeight, editContext, {
+                outlineColour = selectedOutline, owned = ownedText, toggle = toggle,
+                goal = item.goal, pinned = item.pinned, isSelected = isSelected,
+                setCount = function(amount) state.setCount(itemKey, amount) end,
+                setGoal = function(goal) state.setGoal(itemKey, goal) end,
+                pin = function() state.setPinned(itemKey, not item.pinned) end,
+                reset = function() state.setCount(itemKey, 0) end,
+                remove = function() state.remove(itemKey) end,
+                close = function() selected = nil end
+            })
+            rowY = selectedBottom
+        else
+            rowY = rowY + rowHeight
         end
-        rowY = rowY + rowHeight
     end
-    if revealSelected and selectedBottom and selectedBottom > scroll + height then
-        scroll = selectedBottom - height + 3
-    end
-    list:SetScrollPosition(scroll)
+    itemEditor.restoreScroll(list, scroll, revealSelected and selectedBottom)
 end
 
 -- Clear references when the client has already removed the dock controls.
