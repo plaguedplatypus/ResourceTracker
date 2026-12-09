@@ -1,4 +1,4 @@
--- Mounts the tracker in the native Plugin Hub or a PrettyUI panel controlled from the Hub.
+-- Mounts the tracker on its native Plugin Hub page.
 local catalog = require("catalog/resourceCatalog")
 local state = require("ui/trackerState")
 local session = require("ui/session")
@@ -9,6 +9,8 @@ local ports = require("ui/ports")
 local itemEditor = require("ui/itemEditor")
 local resourceRow = require("ui/resourceRow")
 local compactTooltip = require("ui/compactTooltip")
+local controls = require("ui/controls")
+local scrollView = require("ui/scrollView")
 
 local panel = {}
 local categories = catalog.getCategories()
@@ -20,44 +22,40 @@ local selectedOutline = Vector4.new(0.82, 0.61, 0.25, 0.95)
 local warningColour = Vector4.new(1, 0.76, 0.36, 1)
 local rowOptions = { showPin = true }
 local selectedRowOptions = { showPin = true, countInset = itemEditor.countButtonWidth }
-local dock, dockCategory, dockId
-local hubContent, hubPage, hubLauncherView, hubLauncher, wasUsingHub
+local hubContent, hubPage
 local hubInterfaceId, hubPageCategory, hubPageId
-local parent, root, list, selected
--- The client can retire the parent before PrettyUI runs the cleanup callback.
-local parentInterfaceId
-local classic
+local root, list, selected
 local requestedTabOffset, shownCategory = 0, nil
 local pending = {}
-local tabTips = {}
-local tooltipLayer, tooltipInterfaceId
-local nameAnchor, nameTip
+local tooltip, captureLayer, captureAttached
 local groupMenu, menuCover
 local shownRevision, shownLayout, shownWidth, shownHeight = -1, "", 0, 0
 local shownGeneration = -1
 local shownOwned
 
--- A game UI rebuild can remove our controls before PrettyUI releases its page.
+-- The Hub clears its shared content when another plugin opens.
+local function hasHubPage()
+    return hubPage and ui.Interfaces:GetInterface(hubInterfaceId)
+        and hubContent:GetChild(hubPageCategory, hubPageId) == hubPage
+end
+
+local function hasVisibleHubPage()
+    return hasHubPage() and hubPage.visibleGlobal
+end
+
 local function hasUi()
-    return parent and root and list and list.root
-        and ui.Interfaces:GetInterface(parentInterfaceId)
-        and root.parent == parent
-        and parent:GetChild(root.categoryID, root.dynamicID) == root
+    return root and list and list.root and hasHubPage()
+        and hubPage:GetChild(root.categoryID, root.dynamicID) == root
         and root:GetChild(list.root.categoryID, list.root.dynamicID) == list.root
 end
 
--- PrettyUI click callbacks run in PrettyUI's context. Save from our Logic event.
+-- Queue UI actions that update saved state or rebuild the current page.
 function panel.queue(action)
     pending[#pending + 1] = action
 end
 
--- Apply queued PrettyUI clicks during Logic, where saved state can be changed.
+-- Apply queued actions during Logic, where saved state can be changed.
 function panel.flushActions()
-    -- Keep tooltips and scrollbar capture above the Classic panel, even when
-    -- every resource row fits.
-    if classic and tooltipLayer and ui.Interfaces:GetInterface(tooltipInterfaceId) then
-        tooltipLayer:MoveToFront()
-    end
     if #pending == 0 then return false end
     local actions = pending
     pending = {}
@@ -85,43 +83,12 @@ local function readMaterialOwned(name)
     end
 end
 
--- Keep the full name above its clipped label as the list scrolls.
-local function positionNameTip(row, nameX, nameWidth)
-    if not nameTip or not hasUi() then return end
-    local ok, tipX, tipY = pcall(function()
-        local viewPos = list.root.xyGlobal
-        local overlayPos = tooltipLayer.xyGlobal
-        return viewPos.x + row.x + nameX + nameWidth / 2 - overlayPos.x,
-            viewPos.y + row.y - list.scrollY - overlayPos.y
-    end)
-    if not ok then return end
-    tipX = math.max(0, math.min(tipX - nameTip.width / 2,
-        tooltipLayer.width - nameTip.width))
-    nameAnchor:SetPos(tipX, tipY + 3)
-    return true
-end
-
 -- The skill and Ports lists use the same hover treatment for clipped names.
 local function attachNameTip(row, name, nameX, nameWidth)
     if utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, name) <= nameWidth then
         return
     end
-    row:Subscribe(ui.Hook.ONMOUSEOVER, function()
-        if nameTip then
-            nameTip.options.width, nameTip.options.height = compactTooltip.measure(name)
-            nameTip:SetText(name)
-            if positionNameTip(row, nameX, nameWidth) then compactTooltip.show(nameTip) end
-        end
-        return true
-    end)
-    row:Subscribe(ui.Hook.ONMOUSEREPEAT, function()
-        if positionNameTip(row, nameX, nameWidth) then nameTip:Show() end
-        return true
-    end)
-    row:Subscribe(ui.Hook.ONMOUSELEAVE, function()
-        if nameTip then nameTip:Hide() end
-        return true
-    end)
+    tooltip:bind(row, name, nameX, nameWidth)
 end
 
 -- Turn catalog group IDs into readable picker labels.
@@ -206,13 +173,11 @@ end
 
 local drawRows
 
--- Keep PrettyUI's scroll view alive. Recreating it during a server update
--- can collide with its nested dynamic layers before the client releases
--- the old viewport. Delete only the resource rows instead.
+-- Reuse the viewport so resource gains do not interrupt scrolling.
 drawRows = function(settings, revealSelected)
     if not hasUi() then return end
     itemEditor.clear()
-    if nameTip then nameTip:Hide() end
+    tooltip:hide()
     shownOwned = nil
     local current, activeGroup, _, hasVisibleTabs = selection(settings)
     if not hasVisibleTabs then
@@ -224,22 +189,21 @@ drawRows = function(settings, revealSelected)
         local warning = label(list.content, "All tabs are hidden.<br>Enable a tab in Settings.",
             6, 6, math.max(1, list.contentWidth - 12), warningHeight, warningColour)
         warning.maxLines = 0
+        list:BindWheel()
         list:SetScrollPosition(0)
         return
     end
     local editContext = {
-        root = root, list = list, tooltipLayer = tooltipLayer,
+        list = list, tooltip = tooltip,
         queue = panel.queue,
-        redraw = function() drawRows(state.getSettings(), true) end,
-        isCurrent = function(expectedRoot, expectedList)
-            return root == expectedRoot and list == expectedList
-        end
+        redraw = function() drawRows(state.getSettings(), true) end
     }
     if current == "ports" then
         if selected then itemEditor.reset() end
         selected = nil
         ports.draw(list, activeGroup, settings, attachNameTip, editContext,
             revealSelected)
+        list:BindWheel()
         return
     end
     ports.clearSelection()
@@ -296,7 +260,7 @@ drawRows = function(settings, revealSelected)
         local isExpanded = selected == itemKey
         local rowHeight = resourceRow.getHeight(item.goal, settings)
         -- Nonzero categories have a small ID range. Spread large saved
-        -- lists across categories so row labels cannot exhaust the dock UI.
+        -- lists across categories so row labels cannot exhaust the Hub's component IDs.
         local row = ui.Layer.new(list.content, 200 + (index - 1) % 32)
         row:SetPos(2, rowY)
         row:SetSize(rowWidth, rowHeight)
@@ -318,13 +282,24 @@ drawRows = function(settings, revealSelected)
             end)
             return true
         end
-        row:Subscribe(ui.Hook.ONCLICK, toggle)
         if isExpanded then
             local function isSelected()
                 return selected == itemKey and generation == state.getGeneration()
-                    and editContext.isCurrent(editContext.root, editContext.list)
+                    and list == editContext.list and hasUi()
             end
-            itemEditor.drawCountButton(row, rowWidth, editContext, isSelected)
+            -- Route the edit icon and row body through one click handler.
+            local icon = itemEditor.drawCountButton(row, rowWidth, editContext)
+            local left, top = icon.x, icon.y
+            local right, bottom = left + icon.width, top + icon.height
+            row:Subscribe(ui.Hook.ONCLICK, function(_, x, y)
+                if x >= left and x < right and y >= top and y < bottom then
+                    panel.queue(function()
+                        if isSelected() then itemEditor.toggleCount(editContext) end
+                    end)
+                    return false
+                end
+                return toggle()
+            end)
             local ownedText
             if item.skill == "invention" then
                 shownOwned = readMaterialOwned(item.name)
@@ -342,65 +317,40 @@ drawRows = function(settings, revealSelected)
             })
             rowY = selectedBottom
         else
+            row:Subscribe(ui.Hook.ONCLICK, toggle)
             rowY = rowY + rowHeight
         end
     end
+    list:BindWheel()
     itemEditor.restoreScroll(list, scroll, revealSelected and selectedBottom)
 end
 
--- Clear references when the client has already removed the dock controls.
-local function forgetUi()
-    if root then prettyui.Tooltip.unregisterContext(root) end
-    -- Even after logout removes the viewport, PrettyUI still owns its capture
-    -- and scroll registration. Release those before destroying the overlay.
-    if list and list.root and not ui.Interfaces:GetInterface(list.interfaceID) then
-        list:Destroy()
-    end
-    if nameTip then nameTip:Destroy() end
-    nameAnchor, nameTip = nil, nil
-    if tooltipLayer and ui.Interfaces:GetInterface(tooltipInterfaceId) then
-        tooltipLayer:Destroy()
-    end
-    tooltipLayer, tooltipInterfaceId = nil, nil
-    selected = nil
-    shownOwned = nil
-    itemEditor.forget()
-    tabTips = {}
-    groupMenu, menuCover = nil, nil
-    list, root = nil, nil
+-- The overlay belongs to the plugin layer and can outlive the Hub content.
+local function releaseCapture()
+    if list then list:destroy() end
+    if tooltip then tooltip:destroy() end
+    if captureAttached and captureAttached() then captureLayer:Destroy() end
+    list, tooltip, captureLayer, captureAttached = nil, nil, nil, nil
 end
 
--- Remove the picker before its dock layer is rebuilt or destroyed.
+local function forgetUi()
+    releaseCapture()
+    selected, shownOwned = nil, nil
+    itemEditor.forget()
+    groupMenu, menuCover, root = nil, nil, nil
+end
+
+-- Remove the picker before the Hub page is rebuilt or destroyed.
 local function closeGroupMenu()
     if groupMenu then groupMenu:Destroy(); groupMenu = nil end
     if menuCover then menuCover:Destroy(); menuCover = nil end
 end
 
--- PrettyUI views own their children. Destroy the view before its root layer.
 local function destroyUi()
-    if list and not list.root then
-        forgetUi()
-        return
-    end
     closeGroupMenu()
     itemEditor.clear()
-    for _, tip in ipairs(tabTips) do tip:Destroy() end
-    tabTips = {}
-    if root then prettyui.Tooltip.unregisterContext(root) end
-    if list then list:Destroy(); list = nil end
-    if nameTip then nameTip:Destroy() end
-    nameAnchor, nameTip = nil, nil
-    if tooltipLayer and ui.Interfaces:GetInterface(tooltipInterfaceId) then tooltipLayer:Destroy() end
-    tooltipLayer, tooltipInterfaceId = nil, nil
+    releaseCapture()
     if root then root:Destroy(); root = nil end
-end
-
-local function releasePage(pageCleared)
-    if not pageCleared and hasUi() then destroyUi() else forgetUi() end
-    selected = nil
-    ports.clearSelection()
-    itemEditor.reset()
-    parent, parentInterfaceId, classic = nil, nil, nil
 end
 
 -- Create the menu after the resource view so it covers that view's scrollbar.
@@ -411,18 +361,13 @@ local function openGroupMenu(groups, current, activeGroup, x, y, width)
     local menuWidth = math.min(panelWidth - 8, math.max(width, 180))
     local menuHeight = math.min(#groups * 22 + 2,
         math.max(46, panelHeight - y - 4))
-    local entries = {}
-    for index, group in ipairs(groups) do
-        entries[index] = {
-            label = groupLabel(group), id = index,
-            backgroundColour = group == activeGroup and 0x4A3D32FF or nil
-        }
-    end
     -- Catch outside clicks without letting the covered tracker rows act on them.
     menuCover = ui.Layer.new(root)
     menuCover:SetSize(panelWidth, panelHeight)
+    menuCover.clickthrough = false
     local outside = ui.Rectangle.new(menuCover)
     outside:SetSize(panelWidth, panelHeight)
+    outside.clickthrough = false
     outside.fill = true
     outside.colour = Vector4.new(0, 0, 0, 0.001)
     outside:Subscribe(ui.Hook.ONCLICK, function()
@@ -431,71 +376,84 @@ local function openGroupMenu(groups, current, activeGroup, x, y, width)
         end)
         return false
     end)
-    groupMenu = prettyui.List.new(menuCover, {
-        categoryID = "auto",
-        x = math.min(x, panelWidth - menuWidth - 4), y = y,
-        width = menuWidth, height = menuHeight, entryHeight = 22,
-        entries = entries,
-        onChange = function(_, index, selectedEntry)
-            if not selectedEntry then return end
-            panel.queue(function()
-                if root ~= panelRoot then return end
-                closeGroupMenu()
-                if state.getSettings().category ~= current then
-                    state.setSetting("category", current)
-                end
-                state.setSetting("group", groups[index])
-            end)
-        end
-    })
+    groupMenu = ui.List.new(menuCover)
+    groupMenu.stylesheetID = id.StyleSheet.DROPDOWN_DEFAULT
+    groupMenu.clickthrough = false
+    groupMenu:SetPos(math.min(x, panelWidth - menuWidth - 4), y)
+    groupMenu:SetSize(menuWidth, menuHeight)
+    groupMenu.entryHeight = 22
+    groupMenu.dropdownMaxVisibleEntries = 0
+    groupMenu.maxSelected = 1
+    groupMenu.entryText.font = id.Font.MUSEO_SANS_11PT_REGULAR
+    for index, group in ipairs(groups) do
+        groupMenu:Add(groupLabel(group), index)
+        if group == activeGroup then groupMenu:SetEntrySelected(index, true) end
+    end
+    groupMenu:Subscribe(ui.Hook.ONSELECTIONCHANGED, function(_, index, reason)
+        if reason ~= ui.SelectionChangeEvent.SELECTED then return end
+        local group = groups[index]
+        if not group then return end
+        local menu = groupMenu
+        panel.queue(function()
+            if root ~= panelRoot or groupMenu ~= menu or not hasUi() then return end
+            closeGroupMenu()
+            if state.getSettings().category ~= current then
+                state.setSetting("category", current)
+            end
+            state.setSetting("group", group)
+        end)
+    end)
     menuCover:MoveToFront()
 end
 
--- Rebuild when the dock changes size or a display-setting change affects layout.
+local function addTabBackground(tab, selected)
+    local background = ui.Sprite.new(tab)
+    background:SetSize(0, 0, 1, 1)
+    background.spriteID = selected and id.Sprite.BANK_TABS_1 or id.Sprite.BANK_TABS_0
+    background.clickthrough = true
+    if not selected then
+        tab:Subscribe(ui.Hook.ONMOUSEOVER, function()
+            background.alpha = 0.85
+        end)
+        tab:Subscribe(ui.Hook.ONMOUSELEAVE, function()
+            background.alpha = 1
+        end)
+    end
+end
+
+-- Rebuild when the Hub page changes size or a setting affects the layout.
 -- Ordinary count changes redraw only the rows in panel.refresh.
 local function build()
-    if not parent or not ui.Interfaces:GetInterface(parentInterfaceId) then return end
-    local width, height = parent.width, parent.height
+    local width, height = hubPage.width, hubPage.height
     if width <= 4 or height <= 0 then return end
     destroyUi()
-    -- PrettyUI's scroll views and popup list need a category-zero mount.
-    root = ui.Layer.new(parent)
+    root = ui.Layer.new(hubPage, 0)
     root:SetSize(width, height)
-    -- Tips can extend beyond the dock, and the scrollbar needs a capture
-    -- layer that spans the screen when it is dragged in Classic layout.
-    local tooltipParent = ui.Interfaces:GetComponent(
-        id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
-        or ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA) or root
-    tooltipLayer = ui.Layer.new(tooltipParent)
-    tooltipInterfaceId = tooltipLayer.interfaceID
-    tooltipLayer:SetSize(0, 0, 1, 1)
-    tooltipLayer.clickthrough = true
-    tooltipParent = tooltipLayer
+    -- A separate layer keeps hover tips and thumb dragging outside the clipped content.
+    local hostId = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+    local host = ui.Interfaces:GetComponent(hostId)
+    if not host then
+        hostId = id.Component.TOPLEVEL_V2__GAME_AREA
+        host = ui.Interfaces:GetComponent(hostId)
+    end
+    host = host or root
+    local layer = ui.Layer.new(host, 0)
+    layer:SetSize(0, 0, 1, 1)
+    layer.clickthrough = true
+    captureLayer = layer
+    local categoryId, dynamicId = layer.categoryID, layer.dynamicID
     local contextRoot = root
-    -- Tab tips use top-layer coordinates so they can extend past the dock.
-    prettyui.Tooltip.registerContext(root, tooltipParent, function(target)
-        -- A pending PrettyUI callback may outlive this particular dock layer.
-        if root ~= contextRoot then return 0, 0 end
-        local ok, x, y = pcall(function()
-            local rootPos = contextRoot.xyGlobal
-            local parentPos = tooltipParent.xyGlobal
-            return rootPos.x + (target.x or 0) - parentPos.x,
-                rootPos.y + (target.y or 0) - parentPos.y
-        end)
-        if ok then
-            -- Centre each tip over its tab, then shift it at the screen edge.
-            for _, tip in ipairs(tabTips) do
-                if tip.target == target then
-                    x = x + (target.width - tip.width) / 2
-                    x = math.max(0, math.min(x, tooltipParent.width - tip.width))
-                    y = y + 3
-                    break
-                end
-            end
-            return x, y
+    local localCapture = host == root
+    captureAttached = function()
+        if localCapture then
+            return root == contextRoot and hasHubPage()
+                and hubPage:GetChild(contextRoot.categoryID, contextRoot.dynamicID) == contextRoot
+                and contextRoot:GetChild(categoryId, dynamicId) == layer
         end
-        return 0, 0
-    end, prettyui.Tooltip.getContext(parent))
+        local currentHost = ui.Interfaces:GetComponent(hostId)
+        return currentHost and currentHost:GetChild(categoryId, dynamicId) == layer
+    end
+    tooltip = compactTooltip.new(layer, captureAttached)
     local settings = state.getSettings()
     local hidden = settings.hiddenSkills or {}
     local current, activeGroup, singleSkill, hasVisibleTabs = selection(settings)
@@ -510,19 +468,17 @@ local function build()
     else
         visible[1] = { id = "easterEgg" }
     end
-    local tabWidth, tabHeight = 28, 29
-    local inset = classic and 3 or 0
-    local tabY = 3 + inset
-    -- Continue the tabs' lower edge across unused space in a wide dock.
+    local tabWidth, tabHeight, arrowWidth = 34, 38, 14
+    local sessionX, tabY, iconBottomGap = 1, 3, 2
+    -- Continue the tabs' lower edge across unused space in a wide Hub page.
     local tabEdge = ui.Rectangle.new(root)
     tabEdge:SetPos(0, tabY + tabHeight)
     tabEdge:SetSize(width, 1)
     tabEdge.fill = true
     tabEdge.colour = Vector4.new(0.49, 0.39, 0.22, 1)
     tabEdge.clickthrough = true
-    -- The Hub has its own bottom-right Settings button.
-    local showSettingsTab = parent ~= hubPage
-    local tabLeft, tabRight = (showSettingsTab and 72 or 44) + inset, width - 15
+    local tabLeft = sessionX + tabWidth + arrowWidth + 1
+    local tabRight = width - arrowWidth - 1
     -- Keep one pixel clear of the right arrow while fitting as many tabs as possible.
     local slots = math.max(1, math.floor((tabRight - tabLeft - 1) / tabWidth))
     local maxOffset = math.max(0, #visible - slots)
@@ -539,23 +495,23 @@ local function build()
         end
     end
     shownCategory = current
-    -- Show tab paging arrows only when enabled skills exceed the dock width.
+    -- Show tab paging arrows only when the skill tabs exceed the available width.
     local function addArrow(name, x, step)
         local button = ui.Layer.new(root)
         button:SetPos(x, tabY)
-        button:SetSize(14, tabHeight)
+        button:SetSize(arrowWidth, tabHeight)
         local image = Plugin.resources and
             (Plugin.resources[name] or Plugin.resources[name .. ".png"])
         if image and not image.loaded then image:Load() end
         if image and image.loaded then
             local arrow = ui.Sprite.new(button)
-            arrow:SetPos(1, 4)
+            arrow:SetPos(1, (tabHeight - 20) // 2)
             arrow:SetSize(12, 20)
             arrow.sprite = image
             arrow.clickthrough = true
         else
             -- Use text while an optional arrow image has not loaded yet.
-            local arrow = label(button, step < 0 and "<" or ">", 0, 0, 14, tabHeight)
+            local arrow = label(button, step < 0 and "<" or ">", 0, 0, arrowWidth, tabHeight)
             arrow.alignHorizontal = ui.AlignMode.CENTRE
             arrow.alignVertical = ui.AlignMode.CENTRE
         end
@@ -573,43 +529,29 @@ local function build()
         end)
     end
     -- Only show an arrow when tabs are available beyond that edge.
-    if tabOffset > 0 then addArrow("left", tabLeft - 14, -1) end
+    if tabOffset > 0 then addArrow("left", tabLeft - arrowWidth, -1) end
     if tabOffset < maxOffset then addArrow("right", tabRight, 1) end
-    local function addWindowTab(x, sprite, tooltip, open)
+    do
         local tab = ui.Layer.new(root)
-        tab:SetPos(x, tabY)
+        tab:SetPos(sessionX, tabY)
         tab:SetSize(tabWidth, tabHeight)
-        local background = ui.Sprite.new(tab)
-        background:SetSize(tabWidth, tabHeight)
-        background.spriteID = prettyui.Sprites.ICON_TAB.inactive
-        background.clickthrough = true
-        tab:Subscribe(ui.Hook.ONMOUSEOVER, function()
-            background.spriteID = prettyui.Sprites.ICON_TAB.hovered
-            return true
-        end)
-        tab:Subscribe(ui.Hook.ONMOUSELEAVE, function()
-            background.spriteID = prettyui.Sprites.ICON_TAB.inactive
-            return true
-        end)
+        local selected = false
+        addTabBackground(tab, selected)
         tab:Subscribe(ui.Hook.ONCLICK, function()
             panel.queue(function()
-                -- PrettyUI may release the page before this click reaches Logic.
-                if root == contextRoot and hasUi() then open(panel.queue) end
+                -- The Hub can replace the page before this click reaches Logic.
+                if root == contextRoot and hasUi() then session.open(panel.queue) end
             end)
             return true
         end)
-        tabTips[#tabTips + 1] = compactTooltip.attach(tab, root, tooltip)
+        tooltip:bind(tab, "Session and Daily History")
         local icon = ui.Sprite.new(tab)
-        icon:SetPos(2, 2)
+        icon:SetPos(5, tabHeight - 24 - iconBottomGap)
         icon:SetSize(24, 24)
-        icon.spriteID = sprite
+        icon.spriteID = id.Sprite.STONEMENUSIDEICONS_15
         icon.clickthrough = true
     end
-    addWindowTab(1 + inset, id.Sprite.STONEMENUSIDEICONS_15, "Session and Daily History", session.open)
-    if showSettingsTab then
-        addWindowTab(29 + inset, id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_1, "Open Settings", settingsPanel.open)
-    end
-    -- Keep the arrow gap in wide docks; centre the tabs only when paging.
+    -- Keep the arrow gap on wide pages. Centre the tabs when paging.
     local tabStart = tabLeft
     if maxOffset > 0 then
         tabStart = tabLeft + math.floor((tabRight - tabLeft - slots * tabWidth) / 2)
@@ -624,25 +566,10 @@ local function build()
         local tab = ui.Layer.new(root)
         tab:SetPos(x, tabY)
         tab:SetSize(tabWidth, tabHeight)
-        local background = ui.Sprite.new(tab)
-        background:SetSize(tabWidth, tabHeight)
-        background.clickthrough = true
-        local active = current == skill
-        background.spriteID = active and prettyui.Sprites.ICON_TAB.active
-            or prettyui.Sprites.ICON_TAB.inactive
+        addTabBackground(tab, current == skill)
         if isEasterEgg then
             tab.clickthrough = true
         else
-            -- Keep the active skill highlighted while hovering other tabs.
-            tab:Subscribe(ui.Hook.ONMOUSEOVER, function()
-                if not active then background.spriteID = prettyui.Sprites.ICON_TAB.hovered end
-                return true
-            end)
-            tab:Subscribe(ui.Hook.ONMOUSELEAVE, function()
-                background.spriteID = active and prettyui.Sprites.ICON_TAB.active
-                    or prettyui.Sprites.ICON_TAB.inactive
-                return true
-            end)
             -- Choosing a skill returns its group picker to All groups.
             tab:Subscribe(ui.Hook.ONCLICK, function()
                 panel.queue(function()
@@ -652,12 +579,12 @@ local function build()
                 end)
                 return true
             end)
-            tabTips[#tabTips + 1] = compactTooltip.attach(tab, root, entry.label)
+            tooltip:bind(tab, entry.label)
         end
         local sprite = isEasterEgg and id.Sprite.EASTER24_EGG_HUNT_RIBBON_ICON or icons[skill]
         if sprite then
             local icon = ui.Sprite.new(tab)
-            icon:SetPos(1, 1)
+            icon:SetPos(4, tabHeight - 27 - iconBottomGap)
             icon:SetSize(25, 27)
             icon.spriteID = sprite
             icon.clickthrough = true
@@ -666,25 +593,27 @@ local function build()
                 (Plugin.resources.seren or Plugin.resources["seren.png"])
             if image then
                 local icon = ui.Sprite.new(tab)
-                icon:SetPos(4, 2)
+                icon:SetPos(7, tabHeight - 24 - iconBottomGap)
                 icon:SetSize(19, 24)
                 icon.sprite = image
                 icon.clickthrough = true
             else
-                label(tab, "✦", 2, 2, 24, 24)
+                local star = label(tab, "✦", 0, tabHeight - 24 - iconBottomGap, tabWidth, 24)
+                star.alignHorizontal = ui.AlignMode.CENTRE
+                star.alignVertical = ui.AlignMode.CENTRE
             end
         elseif skill == "ports" then
-            local icon = label(tab, "P", 2, 2, 24, 24)
+            local icon = label(tab, "P", 0, tabHeight - 24 - iconBottomGap, tabWidth, 24)
             icon.alignHorizontal = ui.AlignMode.CENTRE
             icon.alignVertical = ui.AlignMode.CENTRE
         end
     end
-    local controlY = 35 + inset
+    local controlY = tabY + tabHeight + 3
     local sortWidth = 68
     local sort = settings.sort or "recent"
     if hasVisibleTabs and current ~= "ports" then
         -- Ports follows the game's fixed resource order, so it has no sort button.
-        prettyui.SimpleButton.new(root, sortLabels[sort], function()
+        controls.button(root, sortLabels[sort], function()
             panel.queue(function()
                 if root ~= contextRoot or not hasUi() then return end
                 for index, name in ipairs(sorts) do
@@ -694,7 +623,7 @@ local function build()
                     end
                 end
             end)
-        end, { categoryID = "auto", x = 4, y = controlY, width = sortWidth, height = 22 })
+        end, { x = 4, y = controlY, width = sortWidth, height = 22 })
     end
     local groups = catalog.getGroups(current)
     if hasVisibleTabs and #groups > 1 then
@@ -702,7 +631,7 @@ local function build()
         local groupX = current == "ports" and 4 or sortWidth + 8
         local groupWidth = width - groupX - 4
         local panelRoot = root
-        prettyui.SimpleButton.new(root, groupLabel(group),
+        controls.button(root, groupLabel(group),
             -- Open the site's menu below this unchanged button appearance.
             function()
                 panel.queue(function()
@@ -714,169 +643,49 @@ local function build()
                             controlY + 22, groupWidth)
                     end
                 end)
-            end, { categoryID = "auto", x = groupX, y = controlY, height = 22,
+            end, { x = groupX, y = controlY, height = 22,
                 width = groupWidth })
     end
     local listY = hasVisibleTabs and controlY + 25 or controlY
-    list = prettyui.SimpleView.new(root, { categoryID = "auto", x = 2, y = listY,
-        width = width - 4, height = math.max(1, height - listY - 2),
-        scrollStep = 24 })
-    nameAnchor = ui.Layer.new(tooltipLayer)
-    nameAnchor:SetSize(0, 0)
-    nameAnchor.hidden = true
-    nameTip = compactTooltip.attach(nameAnchor, tooltipLayer, "")
+    list = scrollView.new(root, {
+        x = 2, y = listY, width = width - 4, height = math.max(1, height - listY - 2),
+        scrollStep = 24, isBlocked = function() return menuCover ~= nil end
+    }, captureLayer, captureAttached)
     drawRows(settings)
     shownWidth, shownHeight = width, height
     shownLayout, shownRevision = layoutSignature(settings), state.getRevision()
     shownGeneration = state.getGeneration()
 end
 
-local function releaseDock()
-    local oldDock = dock
-    dock, dockCategory, dockId = nil, nil, nil
-    if oldDock then oldDock:Destroy() end
-end
-
--- Keep the stable dock ID so PrettyUI can restore placement and tab membership.
--- Wait for the native Hub to supply the reopening control before creating the panel.
-local function updateDock()
-    local area = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
-    -- GetInterface can return a fresh Lua handle while the same game area
-    -- stays loaded. Keep the panel and its drag while its root is still mounted.
-    if dock and (not area or not dock.root or area:GetChild(dockCategory, dockId) ~= dock.root) then
-        releaseDock()
-    end
-    if dock or not hubLauncher or not area or area.width == 0 or area.height == 0 then return end
-    -- Share the same bundled icon with the native Plugin Hub ribbon.
-    local resources = Plugin.resources
-    local tabIcon = resources and (resources.ribbon or resources["ribbon.png"])
-    if tabIcon and not tabIcon.loaded then tabIcon:Load() end
-    dock = prettyui.NisPanel.new(area, {
-        categoryID = "auto",
-        id = "resource-tracker:main",
-        active = false,
-        toggleButton = hubLauncher,
-        tabText = "Resource Tracker",
-        tabIcon = tabIcon and tabIcon.loaded and tabIcon or id.Sprite.CHILD_TAB_ICON_NOTES,
-        width = 310, height = 400,
-        minWidth = 160, minHeight = 130,
-        scrollable = false,
-        buildContent = function(view)
-            parent = view.content
-            parentInterfaceId = parent.interfaceID
-            classic = prettyui.IsClassicUI()
-            return releasePage
-        end
-    })
-    dockCategory, dockId = dock.root.categoryID, dock.root.dynamicID
-end
-
--- The Hub clears its shared content when another plugin opens. Our child
--- layer confirms that the active page is still owned by Resource Tracker.
-local function hasHubPage()
-    return hubPage and ui.Interfaces:GetInterface(hubInterfaceId)
-        and hubContent:GetChild(hubPageCategory, hubPageId) == hubPage
-end
-
-local function hasVisibleHubPage()
-    return hasHubPage() and hubPage.visibleGlobal
-end
-
-local function releaseHubLauncher(mounted)
-    if not hubLauncherView then return end
-    -- The dock can outlive the Hub page. Drop its reference before releasing the view.
-    if dock then dock:SetToggleButton(nil) end
-    if mounted then
-        hubLauncherView:Destroy()
-    else
-        -- The native Hub can remove our controls before notifying the plugin.
-        pcall(hubLauncherView.Destroy, hubLauncherView)
-    end
-    hubLauncherView, hubLauncher = nil, nil
-end
-
-local function mountHubLauncher()
-    if not hubPage or hubPage.width <= 12 or hubLauncher then return end
-
-    local page = hubPage
-    local view = prettyui.SimpleView.new(page, {
-        width = 0, height = 0,
-        widthAnchor = 1, heightAnchor = 1,
-        scrollable = false,
-    })
-    hubLauncherView = view
-    hubLauncher = view:AddRibbonButton(id.Sprite.CHILD_TAB_ICON_NOTES, function()
-        panel.queue(function()
-            if view ~= hubLauncherView or not hasVisibleHubPage()
-                or state.getSettings().useNestedPanel ~= true then return end
-
-            local previousDock = dock
-            updateDock()
-            if not dock then
-                hubLauncher:SetActive(false)
-            elseif dock ~= previousDock or not dock:IsActive() then
-                dock:Show()
-            else
-                dock:Hide()
-            end
-        end)
-    end, { tooltip = "Toggle Resource Tracker panel" })
-
-    -- A Hub rebuild replaces the button without changing the open panel.
-    if dock then dock:SetToggleButton(hubLauncher) end
-end
-
 local function releaseHubPage()
     ribbonToggle.restore()
     manageSettings.detach()
+    if not hubPage then return end
+
     local mounted = hasHubPage()
-    if hubPage and parent == hubPage then
-        local pageCleared = not mounted
-        releasePage(pageCleared)
-    end
-    releaseHubLauncher(mounted)
+    if mounted and hasUi() then destroyUi() else forgetUi() end
+    selected = nil
+    ports.clearSelection()
+    itemEditor.reset()
+
     if mounted then hubPage:Destroy() end
     hubContent, hubPage = nil, nil
     hubInterfaceId, hubPageCategory, hubPageId = nil, nil, nil
 end
 
 local function updateHost()
-    if hubPage and not hasHubPage() then releaseHubPage() end
-    if not Player.IsAvailable() then
-        releaseDock()
-        releaseHubPage()
-        wasUsingHub = nil
-        return
-    end
+    if hubPage and (not Player.IsAvailable() or not hasHubPage()) then releaseHubPage() end
 
-    local visibleHubPage = hasVisibleHubPage()
-    if visibleHubPage then
+    local visible = hasVisibleHubPage()
+    if visible then
         manageSettings.sync(panel.queue, hasVisibleHubPage, settingsPanel.open)
     else
         manageSettings.detach()
     end
-
-    local settings = state.getSettings()
-    if settings.useNestedPanel ~= true then
-        wasUsingHub = true
-        releaseDock()
-        releaseHubLauncher(true)
-        parent, parentInterfaceId = hubPage, hubInterfaceId
-        if visibleHubPage and settings.hidePluginHubRibbon == true then
-            ribbonToggle.hide(hubContent)
-        else
-            ribbonToggle.restore()
-        end
-        return
-    end
-
-    ribbonToggle.restore()
-    if hubPage and parent == hubPage then releasePage() end
-    mountHubLauncher()
-    updateDock()
-    if dock and wasUsingHub then
-        wasUsingHub = nil
-        dock:Show()
+    if visible and state.getSettings().hidePluginHubRibbon == true then
+        ribbonToggle.hide(hubContent)
+    else
+        ribbonToggle.restore()
     end
 end
 
@@ -898,7 +707,7 @@ function panel.refresh()
         itemEditor.reset()
     end
     updateHost()
-    if not parent then return end
+    if not hubPage then return end
     if not hasUi() then
         if root then forgetUi() end
         build()
@@ -911,7 +720,7 @@ function panel.refresh()
         build()
         return
     end
-    if parent.width ~= shownWidth or parent.height ~= shownHeight then
+    if not captureAttached() or hubPage.width ~= shownWidth or hubPage.height ~= shownHeight then
         build()
         return
     end
@@ -933,12 +742,19 @@ function panel.refresh()
     end
 end
 
--- Release PrettyUI elements and pending actions when the plugin unloads.
+function panel.updateInput()
+    if hubPage and not hasHubPage() then
+        releaseHubPage()
+    elseif list and captureAttached() then
+        list:updateGrip()
+        if not hasVisibleHubPage() then tooltip:hide() end
+    end
+end
+
+-- Release the Hub page and pending actions when the plugin unloads.
 function panel.destroy()
     pending = {}
-    releaseDock()
     releaseHubPage()
-    wasUsingHub = nil
 end
 
 return panel

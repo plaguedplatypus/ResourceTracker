@@ -2,13 +2,16 @@ local catalog = require("catalog/resourceCatalog")
 local decisions = require("Core/counting")
 local persistence = require("Core/persistence")
 local state = require("ui/trackerState")
-local scrollCapture = require("ui/scrollCapture")
+local windows = require("ui/panels/window")
+local scrollView = require("ui/scrollView")
+local controls = require("ui/controls")
+local compactTooltip = require("ui/compactTooltip")
 
 local settingsPanel = {}
--- Keep the settings form in its own window so the ribbon button can open it.
+-- Owns the settings window opened from the Hub footer.
 local window = {}
 local root, view, queue
-local headingTips = {}
+local tooltip
 local armedSkill, profileAction, selectedAccount, profileError, needsBuild
 local shownGeneration = -1
 
@@ -36,16 +39,8 @@ local function titleWithInfo(owner, content, x, y, width, help)
     icon:SetPos(iconX, y + 1)
     icon:SetSize(14, 14)
     icon.spriteID = id.Sprite.RS3_ICON_INFO
-    headingTips[#headingTips + 1] = prettyui.Tooltip.attach(icon, owner, {
-        categoryID = "auto", text = help, placement = "above", maxWidth = 280
-    })
+    tooltip:bind(icon, help)
     return iconX
-end
-
--- Release the hover hooks while their heading sprites are still mounted.
-local function destroyHeadingTips()
-    for _, tip in ipairs(headingTips) do tip:Destroy() end
-    headingTips = {}
 end
 
 local function note(owner, content, x, y, width)
@@ -61,20 +56,6 @@ local function note(owner, content, x, y, width)
     return value
 end
 
--- Settings controls can intercept the wheel before it reaches the scroll view.
--- Visit nested layers so grouped toggles forward the wheel as well.
-local function bindControlWheel(owner, onWheel)
-    owner:IterateDynamicComponents(function(component)
-        if not component.clickthrough then
-            component:Subscribe(ui.Hook.ONSCROLLWHEEL, "settingsScroll", onWheel)
-        end
-        if component.type == ui.ComponentType.LAYER then
-            bindControlWheel(component, onWheel)
-        end
-        return false
-    end)
-end
-
 -- Lay out visible skill tabs and display settings in the available panel size.
 local function build()
     needsBuild = false
@@ -84,15 +65,19 @@ local function build()
         profileAction, selectedAccount, profileError = nil, nil, nil
         shownGeneration = generation
     end
-    destroyHeadingTips()
+    if tooltip then tooltip:destroy() end
     local width, height
-    root, width, height = scrollCapture.rebuildContent(window, root, view)
+    root, width, height = windows.rebuildContent(window, root, view)
+    local surface = window.surface
+    local function isAttached()
+        return window.surface == surface and windows.isAttached(window)
+    end
     local bottomY = height - 85
-    view = prettyui.SimpleView.new(root, {
-        categoryID = "auto",
+    view = scrollView.new(root, {
         x = 2, y = 2, width = width - 4, height = math.max(1, bottomY - 6),
         scrollStep = scrollStep
-    })
+    }, surface, isAttached)
+    tooltip = compactTooltip.new(surface, isAttached)
 
     local settings = state.getSettings()
     local choices = {}
@@ -123,12 +108,9 @@ local function build()
         { text = "Show overlay backdrop", value = "showOverlayBackdrop",
             selected = settings.showOverlayBackdrop == true }
     }
-    local usingNestedPanel = settings.useNestedPanel == true
     local hubChoices = {
-        { text = "Use PrettyUI Panel", value = "useNestedPanel",
-            selected = usingNestedPanel },
         { text = "Hide Plugin Hub ribbon", value = "hidePluginHubRibbon",
-            selected = settings.hidePluginHubRibbon == true, disabled = usingNestedPanel }
+            selected = settings.hidePluginHubRibbon == true }
     }
     local controlsY = 24
     local rowsY = controlsY + #displayChoices * 22 + 4
@@ -152,11 +134,10 @@ local function build()
     divider.clickthrough = true
 
     title(view.content, "VISIBLE TABS", leftX, 4, columnWidth)
-    prettyui.CheckboxButton.new(view.content, choices, {
-        categoryID = "auto",
+    controls.checks(view.content, choices, {
         x = leftX, y = controlsY, width = choiceWidth,
         -- Hiding the current skill also resets the selected tab and group.
-        onChange = function(_, _, skill, selected)
+        onChange = function(skill, selected)
             -- Copy the hidden-skill set so other settings retain their values.
             queue(function()
                 local nextHidden = {}
@@ -179,7 +160,7 @@ local function build()
     })
     for index, choice in ipairs(choices) do
         local skill = choice.value
-        prettyui.SimpleButton.new(view.content,
+        controls.button(view.content,
             armedSkill == skill and "Confirm"
                 or (skill == "ports" and "Reset gains" or "Clear"), function()
                 -- Ports stock comes from the game, so its action resets only
@@ -194,23 +175,21 @@ local function build()
                     profileAction = nil
                     needsBuild = true
                 end)
-            end, { categoryID = "auto", x = leftX + choiceWidth + 6,
+            end, { x = leftX + choiceWidth + 6,
                 y = controlsY + (index - 1) * 22, width = clearWidth, height = 20 })
     end
 
-    -- PrettyUI callbacks queue persistent setting edits for Logic.
-    local function changeDisplay(_, _, name, selected)
+    -- Apply persistent changes during Logic.
+    local function changeDisplay(name, selected)
         queue(function()
             if state.getGeneration() ~= generation then return end
-            if name == "hidePluginHubRibbon" and state.getSettings().useNestedPanel == true then return end
             state.setSetting(name, selected)
             armedSkill, profileAction, needsBuild = nil, nil, true
         end)
     end
 
     title(view.content, "DISPLAY", rightX, 4, columnWidth)
-    prettyui.CheckboxButton.new(view.content, displayChoices, {
-        categoryID = "auto",
+    controls.checks(view.content, displayChoices, {
         x = rightX, y = controlsY, width = columnWidth,
         onChange = changeDisplay
     })
@@ -225,13 +204,13 @@ local function build()
         end)
     end
     note(view.content, "Overlay rows", rightX, rowsY + 1, 96)
-    prettyui.SimpleButton.new(view.content, "-", function() adjustRows(-1) end,
-        { categoryID = "auto", x = rightX + 97, y = rowsY, width = 28, height = 20,
+    controls.button(view.content, "-", function() adjustRows(-1) end,
+        { x = rightX + 97, y = rowsY, width = 28, height = 20,
             disabled = rows == rowLimits.min })
     local rowCount = note(view.content, tostring(rows), rightX + 127, rowsY + 1, 26)
     rowCount.alignHorizontal = ui.AlignMode.CENTRE
-    prettyui.SimpleButton.new(view.content, "+", function() adjustRows(1) end,
-        { categoryID = "auto", x = rightX + 155, y = rowsY, width = 28, height = 20,
+    controls.button(view.content, "+", function() adjustRows(1) end,
+        { x = rightX + 155, y = rowsY, width = 28, height = 20,
             disabled = rows == rowLimits.max })
 
     local opacityLimits = persistence.overlayBackdropOpacity
@@ -240,42 +219,37 @@ local function build()
     local opacityValue = note(view.content, opacity .. "%", rightX + columnWidth - 42, opacityY, 42)
     opacityValue.alignHorizontal = ui.AlignMode.BOTTOMRIGHT
     local pendingOpacity
-    view:AddSlider({
-        categoryID = "auto",
-        x = rightX, y = opacityY + 20, width = columnWidth,
-        min = opacityLimits.min, max = opacityLimits.max, value = opacity,
-        disabled = settings.showOverlayBackdrop ~= true,
-        onChange = function(_, value)
-            opacityValue.content = value .. "%"
-            local queued = pendingOpacity ~= nil
-            pendingOpacity = value
-            if queued then return end
-            queue(function()
-                local latest = pendingOpacity
-                pendingOpacity = nil
-                if state.getGeneration() == generation then
-                    state.setSetting("overlayBackdropOpacity", latest)
-                end
-            end)
-        end
-    })
-    note(view.content, "Shift+drag to move.", rightX, hintY, columnWidth)
+    local opacitySlider = ui.Slider.new(view.content)
+    opacitySlider.stylesheetID = id.StyleSheet.SLIDER_DEFAULT
+    opacitySlider.clickthrough = false
+    opacitySlider:SetPos(rightX, opacityY + 20)
+    opacitySlider:SetSize(columnWidth, 22)
+    opacitySlider:Setup(opacityLimits.min, opacityLimits.max, opacity, 1, 1)
+    opacitySlider.labelsText.alpha = 0
+    opacitySlider.enabled = settings.showOverlayBackdrop == true
+    opacitySlider:Subscribe(ui.Hook.ONSELECTIONCHANGED, function(_, value)
+        opacityValue.content = value .. "%"
+        local queued = pendingOpacity ~= nil
+        pendingOpacity = value
+        if queued then return end
+        queue(function()
+            local latest = pendingOpacity
+            pendingOpacity = nil
+            if state.getGeneration() == generation then
+                state.setSetting("overlayBackdropOpacity", latest)
+            end
+        end)
+    end)
+    note(view.content, "Shift+drag to move Overlay.", rightX, hintY, columnWidth)
 
-    local hubHeading = prettyui.IsClassicUI() and "CLASSIC MODE SETTINGS" or "PLUGIN HUB"
-    titleWithInfo(view.content, hubHeading, leftX, hubTitleY, columnWidth,
-        "Resource Tracker opens in the game's Plugin Hub by default.<br><br>"
-        .. "Turn on *Use PrettyUI Panel*, then use the panel button on Resource Tracker's Plugin Hub page to show or hide it.<br><br>"
-        .. "While using the Plugin Hub, toggle *Hide Plugin Hub ribbon* to show or hide its ribbon.")
-    prettyui.CheckboxButton.new(view.content, hubChoices, {
-        categoryID = "auto",
+    titleWithInfo(view.content, "PLUGIN HUB", leftX, hubTitleY, columnWidth,
+        "Turn on *Hide Plugin Hub ribbon* to give the tracker more room. "
+        .. "The ribbon returns when you leave the tracker's page.")
+    controls.checks(view.content, hubChoices, {
         x = leftX, y = hubControlsY, width = view.contentWidth - leftX * 2,
         onChange = changeDisplay
     })
-    local scrollView = view
-    bindControlWheel(scrollView.content, function(_, wheelDelta)
-        scrollView:ScrollBy(wheelDelta * scrollStep)
-        return false
-    end)
+    view:BindWheel()
 
     local separator = ui.Rectangle.new(root)
     separator:SetPos(8, bottomY - 5)
@@ -322,28 +296,29 @@ local function build()
     local pickerY = bottomY + 23
     local pickerWidth = copyX - actionGap - 8
     if ready and #entries > 1 then
-        prettyui.ComboBox.new(root, {
-            categoryID = "auto",
+        controls.combo(root, {
             x = 8, y = pickerY, width = pickerWidth, height = 22,
             entries = entries, selectedID = selectedIndex, maxVisibleEntries = 2,
-            onChange = function(_, entryId)
-                selectedAccount = entries[entryId] and entries[entryId].account
+            onChange = function(entryId)
+                local entry = entries[entryId]
+                if not entry then return end
+                selectedAccount = entry.account
                 profileAction, profileError, needsBuild = nil, nil, true
             end
         })
     else
         -- A disabled native ComboBox can render an empty header. Keep the profile label visible.
-        local profileDisplay = prettyui.SimpleButton.new(root, entries[1].text, nil, {
-            categoryID = "auto", x = 8, y = pickerY, width = pickerWidth, height = 22,
+        local profileDisplay = controls.button(root, entries[1].text, nil, {
+            x = 8, y = pickerY, width = pickerWidth, height = 22,
             disabled = true, disabledColour = 0xD9C7ABFF
         })
-        profileDisplay.content.alignHorizontal = ui.AlignMode.TOPLEFT
+        profileDisplay.text.alignHorizontal = ui.AlignMode.TOPLEFT
     end
 
     local function addProfileAction(action, label, confirmLabel, x, apply)
         local enabled = ready and (action == "delete" or not isCurrent)
         local confirming = profileAction == action
-        prettyui.SimpleButton.new(root, confirming and confirmLabel or label, function()
+        controls.button(root, confirming and confirmLabel or label, function()
             if not enabled or selectedAccount ~= account then return end
             profileError = nil
             if confirming then
@@ -362,7 +337,7 @@ local function build()
             else
                 armedSkill, profileAction, needsBuild = nil, action, true
             end
-        end, { categoryID = "auto", x = x, y = pickerY, width = actionWidth, height = 22,
+        end, { x = x, y = pickerY, width = actionWidth, height = 22,
             colour = confirming and confirmColour or nil, disabled = not enabled })
     end
     addProfileAction("copy", "Copy Profile", "Confirm Copy", copyX, state.restoreProfile)
@@ -382,7 +357,7 @@ local function build()
     end
 
     note(root, "Delete every saved profile on this device.", 8, allY + 2, allX - actionGap - 8)
-    prettyui.SimpleButton.new(root,
+    controls.button(root,
         confirmingAll and "Confirm Delete All" or "Delete All Data", function()
             if confirmingAll then
                 if profileAction ~= "deleteAll" then return end
@@ -397,7 +372,7 @@ local function build()
             else
                 armedSkill, profileAction, profileError, needsBuild = nil, "deleteAll", nil, true
             end
-        end, { categoryID = "auto", x = allX, y = allY, width = allWidth, height = 22,
+        end, { x = allX, y = allY, width = allWidth, height = 22,
             colour = confirmingAll and confirmColour or nil })
 
     -- Restore the position after the new view has its full content height.
@@ -406,8 +381,9 @@ end
 
 -- Reopen the same movable window so its position and size survive closing it.
 function settingsPanel.open(actionQueue)
+    if window.surface and not windows.isAttached(window) then settingsPanel.destroy() end
     queue = actionQueue
-    if not scrollCapture.open(window, {
+    if not windows.open(window, {
         title = "Resource Tracker settings",
         x = -305, y = -200, width = 600, height = 510, resizable = false
     }) then return end
@@ -419,23 +395,22 @@ end
 -- Reflow the form after settings edits or a window resize.
 function settingsPanel.refresh()
     if not window.isOpen then return end
-    local frame = window.frame
-    if not ui.Interfaces:GetInterface(frame.interfaceID) then
+    if not windows.isAttached(window) then
         settingsPanel.destroy()
         return
     end
     if needsBuild or not view or shownGeneration ~= state.getGeneration()
-        or root.width ~= frame.viewport.width or root.height ~= frame.viewport.height then build() end
+        or root.width ~= window.viewport.width or root.height ~= window.viewport.height then build() end
 end
 
-function settingsPanel.raiseScrollCapture()
-    scrollCapture.raise(window, view)
+function settingsPanel.updateInput()
+    windows.update(window, view)
 end
 
 -- Destroy the form before its window when the plugin unloads.
 function settingsPanel.destroy()
-    destroyHeadingTips()
-    scrollCapture.destroyWindow(window, root, view)
+    if tooltip then tooltip:destroy(); tooltip = nil end
+    windows.destroy(window, view)
     root, view, queue, armedSkill, profileAction, selectedAccount,
         profileError, needsBuild = nil, nil, nil, nil, nil, nil, nil, nil
     shownGeneration = -1

@@ -149,7 +149,6 @@ function persistence.load(accountId)
         data.settings.hideGoalText = settings.hideGoalText == true
         data.settings.showGainPlus = settings.showGainPlus ~= false
         data.settings.showArtefacts = settings.showArtefacts ~= false
-        data.settings.useNestedPanel = settings.useNestedPanel == true
         data.settings.hidePluginHubRibbon = settings.hidePluginHubRibbon == true
         data.settings.showOverlay = settings.showOverlay == true
         data.settings.showOverlayBackdrop = settings.showOverlayBackdrop == true

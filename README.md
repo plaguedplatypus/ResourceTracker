@@ -1,6 +1,6 @@
 # Resource Tracker
 
-Resource Tracker records supported resources as you gather them, so you can see your totals without counting every drop. Open its compact in-game panel to follow a collection goal, browse resources by skill, or check how much you gathered during a session and each day.
+Resource Tracker records supported resources as you gather them, so you can see your totals without counting every drop. Open its Plugin Hub page to follow a collection goal, browse resources by skill, or check how much you gathered during a session and each day.
 
 
 ## Known Issues
@@ -14,11 +14,9 @@ Only supported gains are counted on the ordinary resource tabs. They start recor
 
 ## Using the tracker
 
-By default, open Resource Tracker from its tab in the game's Plugin Hub. Open Settings with the Tools icon in the bottom-right corner.
+Open Resource Tracker from its tab in the game's Plugin Hub. Open Settings with the Tools icon in the bottom-right corner.
 
-In Settings, use **Classic Mode Settings** in Classic layout or **Plugin Hub** in the modern layout. **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. The ribbon returns when you leave the page. Hover over the info icon for a summary.
-
-Turn on **Use PrettyUI Panel** in Settings. On Resource Tracker's Plugin Hub page, select the panel button to show or hide the tracker. The panel floats in Classic layout. In Modern layout, unlock the game interface and drag the tracker by its title bar onto a compatible window header or tab strip. PrettyUI remembers its placement. Both panel settings are saved per character.
+In Settings, **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. The ribbon returns when you leave the page. Under **Display**, turn on **Show recent items overlay** to see your latest gains anywhere in-game.
 
 Gather a supported resource to add a row with its name, icon, and count. If the game does not provide an item icon, the tracker shows the related skill icon.
 
@@ -26,8 +24,8 @@ Sort rows by **Recent**, **A-Z**, or **Count**. Some skills also offer additiona
 
 Select a row to open its controls, and select it again to close them:
 
-- Select the **Pencil** beside the count to open the **Count** field. Enter the corrected count and press **Enter** or select **Set**. Select the pencil again to cancel.
-- Enter a number in **Goal** and press **Enter** or select the **Star** to set a collection goal. The row shows your progress toward it. Select the **Eraser** to clear the goal.
+- Select the **Edit count** icon beside the count to open the **Count** field. Enter the corrected count and press **Enter** or select **Set**. Select the icon again to cancel.
+- Enter a number in **Goal** and press **Enter** or select the **Set goal** icon below the field to set a collection goal. The row shows your progress toward it. Select **Clear goal** to clear the goal.
 - Select the **Pin** to keep the resource above unpinned rows in every sort order. Select it again to unpin.
 - Select the **Circular Arrow** twice to reset the count, or the **Bin** twice to remove the row.
 
@@ -43,7 +41,7 @@ Invention material rows also show **Owned** beneath their controls. This is the 
 
 -The owned amount shows **(MAX)** when it reaches that resource's cap. 200k for Chimes and 999k for the other resources. Trade Goods **(MAX)** at 250. Spending a resource updates the owned amount without reducing the amount tracked as gained by Resource Tracker.
 
-- All Ports rows have a **Goal** field. Press **Enter** in the field or select the **Star** to set the goal. Select the **Eraser** to clear it or select the **Circular Arrow** twice to reset that row's tracked gains. Goal progress uses tracked gains.
+- All Ports rows have a **Goal** field. Press **Enter** in the field or select the **Set goal** icon below the field to set the goal. Select **Clear goal** to clear it or select **Reset gains** twice to reset that row's tracked gains. Goal progress uses tracked gains.
 
 -Use **Reset gains** beside Player Owned Ports in Settings to clear all observed Ports gains while keeping the latest stock amounts and saved goals.
 
@@ -51,7 +49,7 @@ Invention material rows also show **Owned** beneath their controls. This is the 
 
 ## Sessions and daily history
 
-Select the **Notepad** tab to open the separate Session window. **This Session** shows the resources gathered since the first tracked gain after login, including counts and items per hour.
+Select the **Notepad** tab to open the Session report on a parchment panel. Drag its title bar to move it, or drag the bottom-right grip to resize it. **This Session** shows the resources gathered since the first tracked gain after login, including counts and items per hour.
 
 Active time pauses after one minute without a resource gain, and logout ends the session.
 
@@ -65,7 +63,7 @@ Choose **Export Session** under **New session** to export your current session, 
 
 ## Settings and saved progress
 
-Open Settings with the Tools icon in the bottom-right corner of Resource Tracker's Plugin Hub page or next to Session in the PrettyUI panel.
+Open Settings with the Tools icon in the bottom-right corner of Resource Tracker's Plugin Hub page.
 
 There you can choose which skill tabs appear and whether to show item icons, goals, green `+` signs on positive gains, and Archaeology artefacts. The `+` sign is on by default; the count itself stays white. Hiding artefacts leaves their counts saved.
 
@@ -82,10 +80,6 @@ Select **Delete Profile** and **Confirm Delete** to permanently remove the selec
 Counts, goals, Ports stock and observed gains, settings, and daily history are saved locally for each player account.
 
 <img src="https://image.modcdn.io/members/20c3/63901461/profile/rt-settings.png" alt="Resource Tracker settings" width="450" height="270">
-
-## Requirements
-
-Resource Tracker requires PrettyUI 1.4.0 or later.
 
 ## Contact and feedback
 

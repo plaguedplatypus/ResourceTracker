@@ -2,7 +2,7 @@
 local compactTooltip = require("ui/compactTooltip")
 
 local manageSettings = {}
-local buttonRoot, buttonCategory, buttonId, tipLayer, tipInterfaceId
+local buttonRoot, buttonCategory, buttonId, tipLayer, tipAttached
 
 local function getFooter()
     return ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2_PLUGIN_CONTENT__BUTTON_LAYER)
@@ -15,15 +15,9 @@ end
 -- The shared footer can outlive our page or be replaced independently of it.
 function manageSettings.detach()
     if not buttonRoot then return end
-    if isMounted(getFooter()) then
-        prettyui.Tooltip.unregisterContext(buttonRoot)
-        buttonRoot:Destroy()
-    else
-        -- The old tooltip target may already have been retired with the footer.
-        pcall(prettyui.Tooltip.unregisterContext, buttonRoot)
-    end
-    if tipLayer and ui.Interfaces:GetInterface(tipInterfaceId) then tipLayer:Destroy() end
-    buttonRoot, buttonCategory, buttonId, tipLayer, tipInterfaceId = nil, nil, nil, nil, nil
+    if isMounted(getFooter()) then buttonRoot:Destroy() end
+    if tipAttached and tipAttached() then tipLayer:Destroy() end
+    buttonRoot, buttonCategory, buttonId, tipLayer, tipAttached = nil, nil, nil, nil, nil
 end
 
 function manageSettings.sync(queue, active, openSettings)
@@ -39,35 +33,34 @@ function manageSettings.sync(queue, active, openSettings)
     owner:SetPos(-28, 0, 1, 0)
     owner:SetSize(24, 24)
 
-    local button = prettyui.SimpleButton.new(owner, id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_1,
-        function()
-            queue(function()
-                if buttonRoot == owner and isMounted(getFooter()) and active() then openSettings(queue) end
-            end)
-        end, { categoryID = "auto", width = 24, height = 24, iconSize = 24 })
-    -- Match the native footer's icon size within the PrettyUI button.
-    button.content:SetPos(0, 0)
-    button.content:SetSize(24, 24)
+    local button = ui.Sprite.new(owner)
+    button:SetSize(24, 24)
+    button.spriteID = id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_1
+    button:Subscribe(ui.Hook.ONCLICK, function()
+        queue(function()
+            if buttonRoot == owner and isMounted(getFooter()) and active() then openSettings(queue) end
+        end)
+        return false
+    end)
 
-    local top = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP)
-        or ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
+    local topId = id.Component.TOPLEVEL_V2__PLUGIN_BUILD_LAYER_TOP
+    local top = ui.Interfaces:GetComponent(topId)
+    if not top then
+        topId = id.Component.TOPLEVEL_V2__GAME_AREA
+        top = ui.Interfaces:GetComponent(topId)
+    end
     if not top then return end
-    local overlay = ui.Layer.new(top)
-    if not overlay then return end
-    tipLayer = overlay
-    tipInterfaceId = overlay.interfaceID
+    local overlay = ui.Layer.new(top, 0)
     overlay:SetSize(0, 0, 1, 1)
     overlay.clickthrough = true
-
-    local tip
-    -- Use the screen layer so the footer does not clip the hover text.
-    prettyui.Tooltip.registerContext(owner, overlay, function(target)
-        if buttonRoot ~= owner then return 0, 0 end
-        local targetPos, overlayPos = target.xyGlobal, overlay.xyGlobal
-        local x = targetPos.x - overlayPos.x + (target.width - tip.width) / 2
-        return math.max(0, math.min(x, overlay.width - tip.width)), targetPos.y - overlayPos.y + 3
-    end)
-    tip = compactTooltip.attach(button.root, owner, "Open Settings")
+    local categoryId, dynamicId = overlay.categoryID, overlay.dynamicID
+    tipLayer = overlay
+    tipAttached = function()
+        local host = ui.Interfaces:GetComponent(topId)
+        return host and host:GetChild(categoryId, dynamicId) == overlay
+    end
+    local tooltip = compactTooltip.new(overlay, tipAttached)
+    tooltip:bind(button, "Open Settings")
 end
 
 return manageSettings

@@ -1,12 +1,10 @@
-assert(prettyui and prettyui.NisPanel and prettyui.IsClassicUI,
-    "Resource Tracker requires PrettyUI 1.4.0 or later. Loaded PrettyUI: "
-    .. tostring(prettyui and prettyui.version or "unavailable"))
-
 local inventoryTracker = require("Core/inventoryTracker")
 local chatTracker = require("Core/chatTracker")
 local decisions = require("Core/counting")
 local trackerState = require("ui/trackerState")
 local panel = require("ui/trackerPanel")
+local dragCapture = require("ui/dragCapture")
+local compactTooltip = require("ui/compactTooltip")
 local settingsPanel = require("ui/settingsPanel")
 local session = require("ui/session")
 local ports = require("ui/ports")
@@ -92,12 +90,11 @@ Event.ContentLayerReady.Subscribe("resourceTrackerContentLayerReady", function(e
 end)
 
 local uiTicks = 0
--- Tick the UI clock and apply player actions outside PrettyUI callbacks.
+-- Apply queued UI actions, then update live tracking and drag gestures.
 Event.Logic.Subscribe("resourceTrackerUiLogic", function()
     if not inGame then return end
     -- Queue UI clicks for the Logic event so state changes happen in one place.
     trackerState.tick()
-    session.resize()
     local changed = panel.flushActions()
     uiTicks = uiTicks + 1
     if not trackerState.isReady() and uiTicks % 20 == 0 then openData() end
@@ -108,8 +105,11 @@ Event.Logic.Subscribe("resourceTrackerUiLogic", function()
         session.refresh()
         overlay.refresh()
     end
-    settingsPanel.raiseScrollCapture()
-    session.raiseScrollCapture()
+    dragCapture.update()
+    panel.updateInput()
+    settingsPanel.updateInput()
+    session.updateInput()
+    compactTooltip.update()
     overlay.updateInput()
 end)
 
@@ -121,4 +121,4 @@ if inGame then
     overlay.refresh()
 end
 
-log("Resource Tracker v1.1.0 enabled.")
+log("Resource Tracker v1.2.0 enabled.")

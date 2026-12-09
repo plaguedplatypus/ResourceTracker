@@ -1,13 +1,16 @@
 local state = require("ui/trackerState")
 local stats = require("Core/sessionStats")
 local sessionCsv = require("Core/sessionCsv")
-local scrollCapture = require("ui/scrollCapture")
+local windows = require("ui/panels/window")
+local scrollView = require("ui/scrollView")
+local controls = require("ui/controls")
+local compactTooltip = require("ui/compactTooltip")
 
 local session = {}
 -- Owns the current session and daily history reports in a resizable window.
 -- Their live clock and rates can update independently of the item rows.
 local window = {}
-local root, view, parchment
+local root, view, tooltip
 local queue
 local page = "session"
 local historyIndex = 1
@@ -62,7 +65,7 @@ local function addExportButton(owner, text, x, y, width, enabled, getReport)
     local buttonRoot = root
     local buttonPage = page
     local generation = state.getGeneration()
-    prettyui.SimpleButton.new(owner, text, function()
+    controls.button(owner, text, function()
         queue(function()
             if not window.isOpen or root ~= buttonRoot or page ~= buttonPage
                 or state.getGeneration() ~= generation then return end
@@ -72,7 +75,7 @@ local function addExportButton(owner, text, x, y, width, enabled, getReport)
             historyClearArmed = false
             rebuild = true
         end)
-    end, { categoryID = "auto", x = x, y = y, width = width, height = 22,
+    end, { x = x, y = y, width = width, height = 22,
         disabled = not enabled })
 end
 
@@ -82,25 +85,32 @@ local function drawExport(y)
     local closeWidth, fieldHeight = 60, 70
     local hint = label(view.content, "Ctrl+A, Ctrl+C to copy", 5, y,
         width - closeWidth - 32)
-    prettyui.SimpleButton.new(view.content, "Close", function()
+    controls.button(view.content, "Close", function()
         exportText, rebuild = nil, true
-    end, { categoryID = "auto", x = width - closeWidth - 22, y = y,
+    end, { x = width - closeWidth - 22, y = y,
         width = closeWidth, height = 20 })
     local fieldY = y + 23
-    local field = view:AddTextField({
-        categoryID = "auto", absolute = true, x = 5, y = fieldY,
-        width = width - 27, height = fieldHeight, maxLength = #exportText
+    local field = controls.input(view.content, {
+        x = 5, y = fieldY, width = width - 27, height = fieldHeight,
+        maxLength = #exportText, text = exportText
     })
-    field.root.text.maxLines = 0
-    field.root.text.alignVertical = ui.AlignMode.TOPLEFT
-    field:SetText(exportText)
+    field.text.maxLines = 0
+    field.text.alignVertical = ui.AlignMode.TOPLEFT
     -- Accept Windows line endings while checking that the field kept every row.
-    if field:GetText():gsub("\r\n", "\n") ~= exportText then
+    if field.content:gsub("\r\n", "\n") ~= exportText then
         field:Destroy()
         hint.content = "Could not display full CSV."
         return fieldY
     end
     return fieldY + fieldHeight + 5
+end
+
+local function addInfo(x, y, size, text)
+    local icon = ui.Sprite.new(view.content)
+    icon:SetPos(x, y)
+    icon:SetSize(size, size)
+    icon.spriteID = id.Sprite.RS3_ICON_INFO
+    tooltip:bind(icon, text)
 end
 
 -- Split the available width between the resource name and the two numeric
@@ -117,12 +127,8 @@ local function drawTable(report, y)
     label(view.content, "Item", 5, y, itemWidth, nil, titleColour)
     label(view.content, "Count", countX, y, countWidth, ui.AlignMode.CENTRE, titleColour)
     label(view.content, "Per/hr", rateX + 5, y, rateTextWidth, nil, titleColour)
-    view:AddSprite(id.Sprite.RS3_ICON_INFO, {
-        categoryID = "auto",
-        x = rateX + 7 + rateTextWidth, y = y + 1, size = 14, absolute = true,
-        tooltip = { text = "Items per active hour. <br>Active time includes all gathering sources.",
-            maxWidth = 260 }
-    })
+    addInfo(rateX + 7 + rateTextWidth, y + 1, 14,
+        "Items per active hour. <br>Active time includes all gathering sources.")
     y = y + 20
     for index, item in ipairs(report.items) do
         local background = ui.Rectangle.new(view.content)
@@ -152,30 +158,25 @@ local function buildSession(report)
     label(view.content, "THIS SESSION", 5, y, view.contentWidth - 10, nil, titleColour)
     -- A new session can also be started manually without clearing daily history.
     local infoX = 10 + utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, "THIS SESSION")
-    view:AddSprite(id.Sprite.RS3_ICON_INFO, {
-        categoryID = "auto",
-        x = infoX,
-        y = y + 1, size = 16, absolute = true,
-        tooltip = { text = "A session starts with the first tracked resource after login or after New session. <br><br>It ends at logout or when you start another session. <br>Daily history keeps all gains.",
-            maxWidth = 260 }
-    })
-    -- Leave room for PrettyUI's button padding so the label stays readable.
+    addInfo(infoX, y + 1, 16,
+        "A session starts with the first tracked resource after login or after New session. "
+        .. "<br><br>It ends at logout or when you start another session. <br>Daily history keeps all gains.")
+    -- Leave room for the button's text and padding.
     local buttonWidth = math.ceil(utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, "Export Session")) + 45
-    -- SimpleView's scrollbar overlays its content. Move the button below the
-    -- heading at narrow widths instead of letting the two controls collide.
+    -- Reserve room for the scrollbar and move the button below the heading at narrow widths.
     local buttonX = view.contentWidth - buttonWidth - 22
     local buttonY = y
     if buttonX < infoX + 21 then
         buttonY = y + 23
     end
     -- Queue the reset for Logic, where tracker state and PersistentDB are updated.
-    prettyui.SimpleButton.new(view.content, "New session", function()
+    controls.button(view.content, "New session", function()
         queue(function()
             state.newSession()
             exportText = nil
             rebuild = true
         end)
-    end, { categoryID = "auto", x = buttonX, y = buttonY, width = buttonWidth, height = 20 })
+    end, { x = buttonX, y = buttonY, width = buttonWidth, height = 20 })
     addExportButton(view.content, "Export Session", buttonX, buttonY + 23, buttonWidth,
         #report.items > 0, function()
             local current = state.getSession()
@@ -190,13 +191,9 @@ local function buildSession(report)
     activeLabel = label(view.content, "Active time: " .. duration(report.activeSeconds),
         5, y, view.contentWidth - 10)
     -- Only active time stops after an idle interval; the session remains open.
-    view:AddSprite(id.Sprite.RS3_ICON_INFO, {
-        categoryID = "auto",
-        x = 5 + utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, "Active time: 00:00:00") + 5,
-        y = y + 1, size = 16, absolute = true,
-        tooltip = { text = "Active time pauses after one minute without a tracked resource gain and resumes on the next gain.",
-            maxWidth = 260 }
-    })
+    local activeInfoX = 10 + utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, "Active time: 00:00:00")
+    addInfo(activeInfoX, y + 1, 16,
+        "Active time pauses after one minute without a tracked resource gain and resumes on the next gain.")
     y = y + 25
     totalLabel = label(view.content, "Total items: " .. formatCount(report.total), 5, y,
         view.contentWidth - 10, nil, titleColour)
@@ -209,31 +206,32 @@ end
 local function buildHistory()
     local days = state.getSessionDays()
     local hasHistory = #days > 0
-    if not hasHistory then days = { "No saved days" } end
     if historyIndex > #days then historyIndex = 1 end
     -- Keep the picker outside the report view so its popup is not clipped.
-    -- PrettyUI's ComboBox also handles client builds that interpret selected
-    -- entry IDs as sorted positions rather than their explicit values.
-    local pickerWidth = root.width - 184
-    if pickerWidth > 220 then pickerWidth = 220 end
-    local choices = {}
-    for index, day in ipairs(days) do
-        choices[#choices + 1] = { text = day, id = index }
-    end
-    prettyui.ComboBox.new(root, {
-        categoryID = "auto",
-        x = 20, y = 45, width = pickerWidth, height = 22,
-        entries = choices, selectedID = historyIndex,
-        maxVisibleEntries = 8, disabled = not hasHistory,
-        -- Switch the history report to the chosen saved day.
-        onChange = function(_, entryId)
-            historyIndex = entryId
-            exportText = nil
-            rebuild = true
+    local pickerWidth = math.min(root.width - 184, 220)
+    if hasHistory then
+        local choices = {}
+        for index, day in ipairs(days) do
+            choices[index] = { text = day, id = index }
         end
-    })
+        controls.combo(root, {
+            x = 20, y = 45, width = pickerWidth, height = 22,
+            entries = choices, selectedID = historyIndex, maxVisibleEntries = 8,
+            onChange = function(entryId)
+                if not days[entryId] then return end
+                historyIndex = entryId
+                exportText = nil
+                rebuild = true
+            end
+        })
+    else
+        -- Disabled combo fields can show a blank header.
+        controls.button(root, "No saved days", nil, {
+            x = 20, y = 45, width = pickerWidth, height = 22
+        })
+    end
     -- Require a second click before clearing all saved daily summaries.
-    prettyui.SimpleButton.new(root, historyClearArmed and "Confirm" or "Clear history", function()
+    controls.button(root, historyClearArmed and "Confirm" or "Clear history", function()
         if not hasHistory then return end
         if historyClearArmed then
             -- Persistent edits run during Logic, after this click callback.
@@ -248,7 +246,7 @@ local function buildHistory()
             historyClearArmed = true
             rebuild = true
         end
-    end, { categoryID = "auto", x = pickerWidth + 28, y = 45, width = 130, height = 22 })
+    end, { x = pickerWidth + 28, y = 45, width = 130, height = 22 })
     addExportButton(root, "Export Day", pickerWidth + 28, 71, 130, hasHistory, function()
         local day = state.getSessionDays()[historyIndex]
         if day then return day, state.getSessionDay(day) end
@@ -273,41 +271,40 @@ local function buildHistory()
     view:SetContentHeight(math.max(view.root.height, y + 4))
 end
 
--- SimpleView owns scrolling children, so destroy it before replacing its
--- parent layer during a page change, resize, or data refresh. Keep the
--- same page's scroll position when new tracking data refreshes its report.
+-- Rebuild the report and keep its scroll position when the same page refreshes.
 local function build(sessionReport)
     local scroll = not exportText and view and page == shownPage and view.scrollY or 0
     startedLabel, statusLabel, activeLabel, totalLabel = nil, nil, nil, nil
     shownHistoryDay, shownActiveSeconds = nil, nil
     rows = {}
+    if tooltip then tooltip:destroy() end
     local width, height
-    root, width, height = scrollCapture.rebuildContent(window, root, view)
-    -- The in-game parchment sprite stays behind the report as the PrettyUI
-    -- viewport changes size; the view keeps its own scrolling and clipping.
-    parchment = ui.Sprite.new(root)
-    parchment:SetPos(2, 27)
-    parchment:SetSize(width - 4, height - 29)
-    parchment.spriteID = id.Sprite.RS3_PARCHMENT_SCROLL_BACKGROUND
-    parchment.clickthrough = true
-    local tabWidth = math.floor((width - 6) / 2)
+    root, width, height = windows.rebuildContent(window, root, view)
+    local tabInset, tabGap, maxTabWidth = 22, 8, 180
+    local tabWidth = math.max(1, math.min(maxTabWidth, (width - 2 * tabInset - tabGap) // 2))
+    local tabsX = (width - 2 * tabWidth - tabGap) // 2
     local pages = {
         { id = "session", text = "This session" },
         { id = "history", text = "Daily history" }
     }
     for index, entry in ipairs(pages) do
         -- Switching pages rebuilds the report in the same movable window.
-        prettyui.SimpleButton.new(root, entry.text, function()
+        local button = controls.button(root, entry.text, function()
             page = entry.id
             historyClearArmed = false
             exportText = nil
             rebuild = true
-        end, { categoryID = "auto", x = 2 + (index - 1) * (tabWidth + 2), y = 2, width = tabWidth, height = 22 })
+        end, { x = tabsX + (index - 1) * (tabWidth + tabGap), y = 4, width = tabWidth, height = 24 })
+        button.text.font = id.Font.MUSEO_SANS_15PT_REGULAR
     end
-    view = prettyui.SimpleView.new(root, {
-        categoryID = "auto",
+    local surface = window.surface
+    local function isAttached()
+        return window.surface == surface and windows.isAttached(window)
+    end
+    view = scrollView.new(root, {
         x = 18, y = 43, width = width - 36, height = math.max(1, height - 61)
-    })
+    }, surface, isAttached)
+    tooltip = compactTooltip.new(surface, isAttached)
     if page == "session" then
         buildSession(sessionReport or state.getSession())
         shownRevision = state.getSessionRevision()
@@ -318,30 +315,22 @@ local function build(sessionReport)
     shownGeneration = state.getGeneration()
     shownPage = page
     shownWidth, shownHeight = width, height
+    view:BindWheel()
     view:SetScrollPosition(scroll)
     rebuild = false
 end
 
--- Follow PrettyUI's live viewport while dragging a window edge. The report
--- keeps its slower redraw schedule; only the background changes each tick.
-function session.resize()
-    if not window.isOpen or not root or not parchment then return end
-    local frame = window.frame
-    if not ui.Interfaces:GetInterface(frame.interfaceID) then return end
-    local width, height = frame.viewport.width, frame.viewport.height
-    if root.width == width and root.height == height then return end
-    root:SetSize(width, height)
-    parchment:SetSize(width - 4, height - 29)
-end
-
 -- Reopen the same draggable window so its player-chosen position is retained.
 function session.open(actionQueue)
+    if window.surface and not windows.isAttached(window) then session.destroy() end
     queue = actionQueue
-    if not scrollCapture.open(window, {
-        title = "Resource Tracker session",
+    if not windows.open(window, {
+        title = "Resource Tracker Session",
+        parchment = true,
         x = -215, y = -185, width = 430, height = 370,
         resizable = true, minWidth = 330, minHeight = 240
     }, function()
+        if tooltip then tooltip:hide() end
         if exportText then exportText, rebuild = nil, true end
     end) then return end
     session.refresh()
@@ -360,15 +349,14 @@ end
 -- Update live values without replacing the report on every resource gain.
 function session.refresh()
     if not window.isOpen then return end
-    local frame = window.frame
-    if not ui.Interfaces:GetInterface(frame.interfaceID) then
+    if not windows.isAttached(window) then
         session.destroy()
         return
     end
     local generationChanged = shownGeneration ~= state.getGeneration()
     if generationChanged then exportText = nil end
     if rebuild or not view or generationChanged
-        or shownWidth ~= frame.viewport.width or shownHeight ~= frame.viewport.height then
+        or shownWidth ~= window.viewport.width or shownHeight ~= window.viewport.height then
         build()
         return
     end
@@ -407,14 +395,15 @@ function session.refresh()
     updateActiveTime(timing.activeSeconds)
 end
 
-function session.raiseScrollCapture()
-    scrollCapture.raise(window, view)
+function session.updateInput()
+    windows.update(window, view)
 end
 
 -- Release the report and window when the plugin unloads.
 function session.destroy()
-    scrollCapture.destroyWindow(window, root, view)
-    root, view, parchment = nil, nil, nil
+    if tooltip then tooltip:destroy(); tooltip = nil end
+    windows.destroy(window, view)
+    root, view = nil, nil
     exportText = nil
 end
 

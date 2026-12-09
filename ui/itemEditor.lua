@@ -1,31 +1,26 @@
 -- Owns the shared expanded row layout, controls, and unsaved inputs.
-local compactTooltip = require("ui/compactTooltip")
+local controls = require("ui/controls")
 
 local itemEditor = { height = 47, ownedHeight = 24, countButtonWidth = 20 }
 local countFieldHeight = 24
 -- Keep drafts when a live count update recreates the expanded row. Nil closes the count field.
 local goalDraft, countDraft, armed = "", nil, nil
-local controls, tooltipContexts = {}, {}
+local rowControls = {}
 
--- The editor is rebuilt when a row changes; release its PrettyUI controls and
--- tooltip context before the scroll content is deleted.
+-- Destroy controls before the tracker replaces the expanded row.
 function itemEditor.clear()
-    for _, layer in ipairs(tooltipContexts) do
-        prettyui.Tooltip.unregisterContext(layer)
-    end
-    tooltipContexts = {}
-    for _, control in ipairs(controls) do control:Destroy() end
-    controls = {}
+    for _, control in ipairs(rowControls) do control:Destroy() end
+    rowControls = {}
 end
 
 function itemEditor.reset()
     goalDraft, countDraft, armed = "", nil, nil
 end
 
--- The game may remove the dock before PrettyUI releases the old page.
+-- The game may clear the Hub before the plugin releases the old page.
 function itemEditor.forget()
     itemEditor.reset()
-    controls, tooltipContexts = {}, {}
+    rowControls = {}
 end
 
 local function amountFrom(text, minimum)
@@ -48,50 +43,42 @@ function itemEditor.drawBackground(layer, width, height)
     background.clickthrough = true
 end
 
-local function registerTooltipContext(layer, context)
-    -- PrettyUI cannot mount a tooltip container on the resource row's nonzero category.
-    -- Mount on the dock overlay and use the row or editor layer only for positioning.
-    -- Scroll offsets are absent from xyGlobal, so place tooltips using the
-    -- current viewport position. Ignore callbacks from a released dock page.
-    local root, list, overlay = context.root, context.list, context.tooltipLayer
-    local tips = {}
-    prettyui.Tooltip.registerContext(layer, overlay, function(target)
-        if not context.isCurrent(root, list) then return 0, 0 end
-        local ok, x, y = pcall(function()
-            local listPos, overlayPos = list.root.xyGlobal, overlay.xyGlobal
-            return listPos.x + (layer.x or 0) + (target.x or 0) - overlayPos.x,
-                listPos.y + (layer.y or 0) + (target.y or 0) - list.scrollY - overlayPos.y
+-- Draw standard game sprites for the compact row actions.
+local function spriteButton(parent, spriteId, action, x, y, size, disabled, highlighted)
+    local icon = ui.Sprite.new(parent)
+    icon:SetPos(x, y)
+    icon:SetSize(size, size)
+    icon.spriteID = spriteId
+    local tint = highlighted and 0xFF453AFF or (disabled and 0x807970FF or 0xFFFFFFFF)
+    icon.rgba = tint
+    icon.clickthrough = not action
+    if action and not disabled then
+        icon:Subscribe(ui.Hook.ONCLICK, function()
+            action()
+            return false
         end)
-        if not ok then return 0, 0 end
-        local tip = tips[target]
-        if tip then
-            x = x + (target.width - tip.width) / 2
-            x = math.max(0, math.min(x, overlay.width - tip.width))
-            y = y + 3
-        end
-        return x, y
-    end, prettyui.Tooltip.getContext(list.content))
-    tooltipContexts[#tooltipContexts + 1] = layer
-
-    return function(button, text)
-        tips[button] = compactTooltip.attach(button, layer, text)
     end
+    if not disabled then
+        icon:Subscribe(ui.Hook.ONMOUSEOVER, function()
+            icon.rgba = highlighted and tint or 0xFFE6AFFF
+        end)
+        icon:Subscribe(ui.Hook.ONMOUSELEAVE, function() icon.rgba = tint end)
+    end
+    return icon
 end
 
-function itemEditor.drawCountButton(row, width, context, isSelected)
-    local button = prettyui.SpriteButton.new(row, "PENCIL", function()
-        context.queue(function()
-            if not isSelected() then return end
-            countDraft = countDraft == nil and "" or nil
-            armed = nil
-            context.redraw()
-        end)
-    end, {
-        categoryID = "auto", x = width - itemEditor.countButtonWidth, y = 3, size = 16
-    })
-    controls[#controls + 1] = button
-    local attachTip = registerTooltipContext(row, context)
-    attachTip(button.root, countDraft == nil and "Edit count" or "Close count input")
+function itemEditor.drawCountButton(row, width, context)
+    local icon = spriteButton(row, id.Sprite.RS3_ICON_EDIT_23PX_0, nil,
+        width - itemEditor.countButtonWidth, 3, 16)
+    rowControls[#rowControls + 1] = icon
+    context.tooltip:bind(icon, countDraft == nil and "Edit count" or "Close count input")
+    return icon
+end
+
+function itemEditor.toggleCount(context)
+    countDraft = countDraft == nil and "" or nil
+    armed = nil
+    context.redraw()
 end
 
 local function drawControls(owner, y, width, context, options)
@@ -102,8 +89,6 @@ local function drawControls(owner, y, width, context, options)
     layer:SetPos(2, y)
     layer:SetSize(width, height)
     itemEditor.drawBackground(layer, width, height)
-    local attachTip = registerTooltipContext(layer, context)
-    -- PrettyUI's default top inset pushes text down in these compact fields.
     local fieldMargin = ui.Margin.new(8, 0, 8, 0)
 
     if showCount then
@@ -118,23 +103,19 @@ local function drawControls(owner, y, width, context, options)
             end)
         end
         local setWidth = 42
-        local countField = prettyui.TextField.new(layer, {
-            categoryID = "auto",
+        local countField = controls.input(layer, {
             x = 4, y = 3, width = width - setWidth - 12, height = 21,
             contentMargin = fieldMargin,
             text = countDraft, placeholder = "Count",
             filterMode = ui.InputFieldFilterMode.NUMBERS_AS_TEXT, maxLength = 12,
-            onChange = function(_, reason, value)
-                if reason == ui.InputFieldActionResult.CONTENT_CHANGE then countDraft = value end
-            end,
-            onSubmit = function(_, value) setCount(value) end
+            onChange = function(value) countDraft = value end,
+            onSubmit = setCount
         })
-        countField.root.text.alignVertical = ui.AlignMode.CENTRE
-        controls[#controls + 1] = countField
-        controls[#controls + 1] = prettyui.SimpleButton.new(layer, "Set", function()
-            setCount(countField:GetText())
+        rowControls[#rowControls + 1] = countField
+        rowControls[#rowControls + 1] = controls.button(layer, "Set", function()
+            setCount(countField.content)
         end, {
-            categoryID = "auto", x = width - setWidth - 4, y = 3, width = setWidth, height = 21
+            x = width - setWidth - 4, y = 3, width = setWidth, height = 21
         })
     end
 
@@ -147,33 +128,28 @@ local function drawControls(owner, y, width, context, options)
         end)
     end
 
-    local goalField = prettyui.TextField.new(layer, {
-        categoryID = "auto",
+    local goalField = controls.input(layer, {
         x = 4, y = goalY + 3, width = width - 8, height = 21,
         contentMargin = fieldMargin,
         text = goalDraft, placeholder = "Goal",
         filterMode = ui.InputFieldFilterMode.NUMBERS_AS_TEXT, maxLength = 12,
-        onChange = function(_, _, value) goalDraft = value end,
-        onSubmit = function(_, value) setGoal(value) end
+        onChange = function(value) goalDraft = value end,
+        onSubmit = setGoal
     })
-    goalField.root.text.alignVertical = ui.AlignMode.CENTRE
-    controls[#controls + 1] = goalField
+    rowControls[#rowControls + 1] = goalField
 
-    local function addIcon(sprite, tip, action, x, disabled, size)
+    local function addIcon(spriteId, tip, action, x, disabled, size, highlighted)
         size = size or 16
-        local button = prettyui.SpriteButton.new(layer, sprite, action, {
-            categoryID = "auto",
-            x = x, y = goalY + 35 - size / 2, size = size, disabled = disabled
-        })
-        controls[#controls + 1] = button
-        attachTip(button.root, tip)
-        return button
+        local button = spriteButton(layer, spriteId, action, x, goalY + 35 - size / 2, size,
+            disabled, highlighted)
+        rowControls[#rowControls + 1] = button
+        context.tooltip:bind(button, tip)
     end
 
-    addIcon("STAR", "Set goal (or press Enter in the Goal field)", function()
-        setGoal(goalField:GetText())
+    addIcon(id.Sprite.RS3_BONDS_ICONS_MEDIUM_3, "Set goal (or press Enter in the Goal field)", function()
+        setGoal(goalField.content)
     end, 4)
-    addIcon("ERASER", "Clear goal", function()
+    addIcon(id.Sprite.RS3_ICON_CLEAR_16PX_0, "Clear goal", function()
         context.queue(function()
             options.setGoal(nil)
             armed = nil
@@ -189,14 +165,14 @@ local function drawControls(owner, y, width, context, options)
             context.queue(options.pin)
             return true
         end)
-        controls[#controls + 1] = pin
-        attachTip(pin, options.pinned and "Unpin resource" or "Pin resource to top")
+        rowControls[#rowControls + 1] = pin
+        context.tooltip:bind(pin, options.pinned and "Unpin resource" or "Pin resource to top")
     end
 
     local resetX = options.remove and width - 42 or width - 22
     local resetTip = options.setCount and "Reset count (click twice)"
         or "Reset gains (click twice)"
-    local reset = addIcon("REFRESH", resetTip, function()
+    addIcon(id.Sprite.RS3_ICON_STOPWATCH_RESET_0, resetTip, function()
         if armed == "reset" then
             context.queue(function()
                 options.reset()
@@ -209,11 +185,10 @@ local function drawControls(owner, y, width, context, options)
                 context.redraw()
             end)
         end
-    end, resetX, false, 20)
-    if armed == "reset" then reset.root.colour = Vector4.new(1, 0.18, 0.12, 1) end
+    end, resetX, false, 20, armed == "reset")
 
     if options.remove then
-        local remove = addIcon("TRASH", "Remove resource (click twice)", function()
+        addIcon(id.Sprite.RS3_ICON_CHAT_CLEAR_HISTORY_0, "Remove resource (click twice)", function()
             if armed == "remove" then
                 context.queue(function()
                     options.remove()
@@ -226,8 +201,7 @@ local function drawControls(owner, y, width, context, options)
                     context.redraw()
                 end)
             end
-        end, width - 22, false, 20)
-        if armed == "remove" then remove.root.colour = Vector4.new(1, 0.18, 0.12, 1) end
+        end, width - 22, false, 20, armed == "remove")
     end
     return layer, height
 end

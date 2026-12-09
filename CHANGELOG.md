@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0
+
+### Changes
+
+- Open the full tracker from its Plugin Hub tab. The standalone tracker panel and Modern docking are retired. In Settings, turn on **Show recent items overlay** to see your latest gains while the Hub is closed.
+- Resource Tracker no longer requires PrettyUI. The Plugin Hub tracker, Settings, and Session History use RuneScape UI components.
+- The tracker has larger tabs with icons aligned near the bottom. RuneScape bank tab artwork highlights the selected skill.
+- The tracker, Settings, and Session History use RuneScape artwork for the scrollbar thumb, track, and arrows. The thumb keeps a fixed size as the list grows.
+- The expanded row uses built-in RuneScape icons for **Edit count**, **Set goal**, **Clear goal**, **Reset**, and **Remove**. Press **Enter** in the count or goal field to apply the value.
+- Session History opens on parchment with a title bar and close button. Drag the title bar to move it and the bottom-right grip to resize it. The **This session** and **Daily history** buttons sit inside the parchment edges. CSV export is available from either report.
+
+### Fixes
+
+- Fixed clicks reaching the game or tracker rows underneath popups while choosing options or dragging a window.
+- Fixed item and tab tooltips staying visible after the pointer left.
+- Fixed **Edit count** collapsing an expanded resource row. The icon opens or closes the count field while keeping the row expanded.
+- Fixed an error opening or refreshing Session History after the switch to native UI. The report's help icons and the overlay opacity slider in Settings now use native controls.
+
 ## 1.1.0
 
 Resource Tracker 1.1.0 requires PrettyUI 1.4.0
