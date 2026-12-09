@@ -4,13 +4,6 @@
 
 Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 
-### Additions
-
-- Added Setting: Turn on "Use PrettyUI Side Bar" to switch to the floating panel. In Classic layout, open it from the PrettyUI sidebar. In Modern layout, open it from the PrettyUI ribbon.
- - In Modern layout, unlock your game interface and drag the tracker by its title bar onto a compatible window header or tab strip to dock it.
- - In PrettyUI's Side Bar mode, open Settings from the "Tools" tab. In Plugin Hub mode, open Settings from the "Tools" button in the bottom-right corner.
- - Hide Plugin Hub ribbon is available when the tracker is displayed in the Plugin Hub. It is greyed out while the PrettyUI floating panel is active.
-
 ### Changes
 
 - Ports stock refreshes when you enter your port and continues updating during the visit. The first valid balance sets **Owned**, and later increases count as gains.
@@ -18,6 +11,11 @@ Resource Tracker 1.1.0 requires PrettyUI 1.4.0
 - Settings and Session now share their floating-window setup and scrollbar cleanup.
 - Changed default height of settings window to 510, this will allow all options to be visible.
 - Fishing will now track Boosts and Maps caught while fishing at DSF.
+
+### Additions
+
+- Turn on **Use PrettyUI Panel** in Settings, then select the panel button on Resource Tracker's Plugin Hub page to show or hide the tracker. It floats in Classic layout. In Modern layout, unlock the interface and drag the tracker onto a compatible window header or tab strip to dock it. PrettyUI remembers its placement.
+- Open Settings from the Tools icon on Resource Tracker's Hub page or next to Session in the PrettyUI panel. **Hide Plugin Hub ribbon** reclaims space while the tracker is displayed in the Hub and is unavailable in PrettyUI panel mode.
 
 ### Fixes
 

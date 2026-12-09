@@ -125,7 +125,7 @@ local function build()
     }
     local usingNestedPanel = settings.useNestedPanel == true
     local hubChoices = {
-        { text = "Use PrettyUI Side Bar", value = "useNestedPanel",
+        { text = "Use PrettyUI Panel", value = "useNestedPanel",
             selected = usingNestedPanel },
         { text = "Hide Plugin Hub ribbon", value = "hidePluginHubRibbon",
             selected = settings.hidePluginHubRibbon == true, disabled = usingNestedPanel }
@@ -264,7 +264,7 @@ local function build()
     local hubHeading = prettyui.IsClassicUI() and "CLASSIC MODE SETTINGS" or "PLUGIN HUB"
     titleWithInfo(view.content, hubHeading, leftX, hubTitleY, columnWidth,
         "Resource Tracker opens in the game's Plugin Hub by default.<br><br>"
-        .. "Turn on *Use PrettyUI Side Bar* to use PrettyUI's sidebar in Classic layout or dock the tracker in Modern layout.<br><br>"
+        .. "Turn on *Use PrettyUI Panel*, then use the panel button on Resource Tracker's Plugin Hub page to show or hide it.<br><br>"
         .. "While using the Plugin Hub, toggle *Hide Plugin Hub ribbon* to show or hide its ribbon.")
     prettyui.CheckboxButton.new(view.content, hubChoices, {
         categoryID = "auto",

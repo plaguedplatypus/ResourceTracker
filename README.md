@@ -18,7 +18,7 @@ By default, open Resource Tracker from its tab in the game's Plugin Hub. Open Se
 
 In Settings, use **Classic Mode Settings** in Classic layout or **Plugin Hub** in the modern layout. **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. The ribbon returns when you leave the page. Hover over the info icon for a summary.
 
-Turn on **Use PrettyUI Side Bar** to switch to the PrettyUI ribbon in Modern layout or the PrettyUI sidebar in Classic layout. In Modern layout, unlock the game interface and drag the tracker by its title bar onto a compatible window header or tab strip. PrettyUI remembers its placement. Both panel settings are saved per character.
+Turn on **Use PrettyUI Panel** in Settings. On Resource Tracker's Plugin Hub page, select the panel button to show or hide the tracker. The panel floats in Classic layout. In Modern layout, unlock the game interface and drag the tracker by its title bar onto a compatible window header or tab strip. PrettyUI remembers its placement. Both panel settings are saved per character.
 
 Gather a supported resource to add a row with its name, icon, and count. If the game does not provide an item icon, the tracker shows the related skill icon.
 
@@ -65,7 +65,7 @@ Choose **Export Session** under **New session** to export your current session, 
 
 ## Settings and saved progress
 
-Select the **TOOLS** next to the Notepad tab in the PrettyUI dock, or in the bottom-right corner of the native Plugin Hub, to open Settings.
+Open Settings with the Tools icon in the bottom-right corner of Resource Tracker's Plugin Hub page or next to Session in the PrettyUI panel.
 
 There you can choose which skill tabs appear and whether to show item icons, goals, green `+` signs on positive gains, and Archaeology artefacts. The `+` sign is on by default; the count itself stays white. Hiding artefacts leaves their counts saved.
 

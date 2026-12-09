@@ -1,4 +1,4 @@
--- Mounts one tracker page in the PrettyUI dock or the native Plugin Hub.
+-- Mounts the tracker in the native Plugin Hub or a PrettyUI panel controlled from the Hub.
 local catalog = require("catalog/resourceCatalog")
 local state = require("ui/trackerState")
 local session = require("ui/session")
@@ -21,7 +21,7 @@ local warningColour = Vector4.new(1, 0.76, 0.36, 1)
 local rowOptions = { showPin = true }
 local selectedRowOptions = { showPin = true, countInset = itemEditor.countButtonWidth }
 local dock, dockCategory, dockId
-local hubContent, hubPage, hubLauncher, wasUsingHub
+local hubContent, hubPage, hubLauncherView, hubLauncher, wasUsingHub
 local hubInterfaceId, hubPageCategory, hubPageId
 local parent, root, list, selected
 -- The client can retire the parent before PrettyUI runs the cleanup callback.
@@ -53,8 +53,8 @@ end
 
 -- Apply queued PrettyUI clicks during Logic, where saved state can be changed.
 function panel.flushActions()
-    -- PrettyUI raises the Classic sidebar each Logic event. Keep tooltips and
-    -- scrollbar capture above it, even when every resource row fits.
+    -- Keep tooltips and scrollbar capture above the Classic panel, even when
+    -- every resource row fits.
     if classic and tooltipLayer and ui.Interfaces:GetInterface(tooltipInterfaceId) then
         tooltipLayer:MoveToFront()
     end
@@ -737,8 +737,8 @@ local function releaseDock()
     if oldDock then oldDock:Destroy() end
 end
 
--- PrettyUI keeps dock placement under its stable ID and mounts a fresh
--- content page when the ribbon or a dock group selects this tracker.
+-- Keep the stable dock ID so PrettyUI can restore placement and tab membership.
+-- Wait for the native Hub to supply the reopening control before creating the panel.
 local function updateDock()
     local area = ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
     -- GetInterface can return a fresh Lua handle while the same game area
@@ -746,7 +746,7 @@ local function updateDock()
     if dock and (not area or not dock.root or area:GetChild(dockCategory, dockId) ~= dock.root) then
         releaseDock()
     end
-    if dock or not area or area.width == 0 or area.height == 0 then return end
+    if dock or not hubLauncher or not area or area.width == 0 or area.height == 0 then return end
     -- Share the same bundled icon with the native Plugin Hub ribbon.
     local resources = Plugin.resources
     local tabIcon = resources and (resources.ribbon or resources["ribbon.png"])
@@ -754,6 +754,8 @@ local function updateDock()
     dock = prettyui.NisPanel.new(area, {
         categoryID = "auto",
         id = "resource-tracker:main",
+        active = false,
+        toggleButton = hubLauncher,
         tabText = "Resource Tracker",
         tabIcon = tabIcon and tabIcon.loaded and tabIcon or id.Sprite.CHILD_TAB_ICON_NOTES,
         width = 310, height = 400,
@@ -776,9 +778,52 @@ local function hasHubPage()
         and hubContent:GetChild(hubPageCategory, hubPageId) == hubPage
 end
 
-local function hasVisibleHubTracker()
-    return hasHubPage() and hubPage.visibleGlobal and parent == hubPage
-        and state.getSettings().useNestedPanel ~= true
+local function hasVisibleHubPage()
+    return hasHubPage() and hubPage.visibleGlobal
+end
+
+local function releaseHubLauncher(mounted)
+    if not hubLauncherView then return end
+    -- The dock can outlive the Hub page. Drop its reference before releasing the view.
+    if dock then dock:SetToggleButton(nil) end
+    if mounted then
+        hubLauncherView:Destroy()
+    else
+        -- The native Hub can remove our controls before notifying the plugin.
+        pcall(hubLauncherView.Destroy, hubLauncherView)
+    end
+    hubLauncherView, hubLauncher = nil, nil
+end
+
+local function mountHubLauncher()
+    if not hubPage or hubPage.width <= 12 or hubLauncher then return end
+
+    local page = hubPage
+    local view = prettyui.SimpleView.new(page, {
+        width = 0, height = 0,
+        widthAnchor = 1, heightAnchor = 1,
+        scrollable = false,
+    })
+    hubLauncherView = view
+    hubLauncher = view:AddRibbonButton(id.Sprite.CHILD_TAB_ICON_NOTES, function()
+        panel.queue(function()
+            if view ~= hubLauncherView or not hasVisibleHubPage()
+                or state.getSettings().useNestedPanel ~= true then return end
+
+            local previousDock = dock
+            updateDock()
+            if not dock then
+                hubLauncher:SetActive(false)
+            elseif dock ~= previousDock or not dock:IsActive() then
+                dock:Show()
+            else
+                dock:Hide()
+            end
+        end)
+    end, { tooltip = "Toggle Resource Tracker panel" })
+
+    -- A Hub rebuild replaces the button without changing the open panel.
+    if dock then dock:SetToggleButton(hubLauncher) end
 end
 
 local function releaseHubPage()
@@ -789,11 +834,9 @@ local function releaseHubPage()
         local pageCleared = not mounted
         releasePage(pageCleared)
     end
-    if mounted then
-        if hubLauncher then hubLauncher:Destroy() end
-        hubPage:Destroy()
-    end
-    hubContent, hubPage, hubLauncher = nil, nil, nil
+    releaseHubLauncher(mounted)
+    if mounted then hubPage:Destroy() end
+    hubContent, hubPage = nil, nil
     hubInterfaceId, hubPageCategory, hubPageId = nil, nil, nil
 end
 
@@ -806,19 +849,20 @@ local function updateHost()
         return
     end
 
+    local visibleHubPage = hasVisibleHubPage()
+    if visibleHubPage then
+        manageSettings.sync(panel.queue, hasVisibleHubPage, settingsPanel.open)
+    else
+        manageSettings.detach()
+    end
+
     local settings = state.getSettings()
     if settings.useNestedPanel ~= true then
         wasUsingHub = true
         releaseDock()
-        if hubLauncher then hubLauncher:Destroy(); hubLauncher = nil end
+        releaseHubLauncher(true)
         parent, parentInterfaceId = hubPage, hubInterfaceId
-        local visibleTracker = hasVisibleHubTracker()
-        if visibleTracker then
-            manageSettings.sync(panel.queue, hasVisibleHubTracker, settingsPanel.open)
-        else
-            manageSettings.detach()
-        end
-        if visibleTracker and settings.hidePluginHubRibbon == true then
+        if visibleHubPage and settings.hidePluginHubRibbon == true then
             ribbonToggle.hide(hubContent)
         else
             ribbonToggle.restore()
@@ -827,24 +871,12 @@ local function updateHost()
     end
 
     ribbonToggle.restore()
-    manageSettings.detach()
     if hubPage and parent == hubPage then releasePage() end
+    mountHubLauncher()
     updateDock()
     if dock and wasUsingHub then
         wasUsingHub = nil
         dock:Show()
-    end
-    if hubPage and hubPage.width > 12 and not hubLauncher then
-        -- The manifest's Hub icon is always present, so use it as a launcher
-        -- while the tracker is hosted by PrettyUI.
-        local page = hubPage
-        hubLauncher = prettyui.SimpleButton.new(page, "Open docked tracker", function()
-            panel.queue(function()
-                if page ~= hubPage or not hasHubPage()
-                    or state.getSettings().useNestedPanel ~= true then return end
-                if dock then dock:Show() end
-            end)
-        end, { categoryID = "auto", x = 6, y = 6, width = math.min(page.width - 12, 170), height = 22 })
     end
 end
 
