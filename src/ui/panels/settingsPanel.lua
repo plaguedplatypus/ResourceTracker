@@ -5,13 +5,14 @@ local state = require("src/tracking/trackerState")
 local windows = require("src/ui/components/window")
 local scrollView = require("src/ui/components/scrollView")
 local controls = require("src/ui/components/controls")
+local picker = require("src/ui/components/picker")
 local compactTooltip = require("src/ui/components/compactTooltip")
 
 local settingsPanel = {}
 -- Owns the settings window opened from the Hub footer.
 local window = {}
 local root, view, queue
-local tooltip
+local tooltip, profilePicker, overlayPicker
 local armedSkill, profileAction, selectedAccount, profileError, needsBuild
 local shownGeneration = -1
 
@@ -50,7 +51,7 @@ local function note(owner, content, x, y, width)
     value:SetPos(x, y)
     value:SetSize(width, 18)
     value.content = content
-    value.font = id.Font.MUSEO_SANS_15PT_REGULAR
+    value.font = controls.labelFont
     value.colour = Vector4.new(0.85, 0.78, 0.67, 1)
     value.alignVertical = ui.AlignMode.CENTRE
     value.maxLines = 1
@@ -58,8 +59,15 @@ local function note(owner, content, x, y, width)
     return value
 end
 
+-- Invalidate the Settings pickers before replacing their parent layers.
+local function destroyPickers()
+    if profilePicker then profilePicker:destroy(); profilePicker = nil end
+    if overlayPicker then overlayPicker:destroy(); overlayPicker = nil end
+end
+
 -- Lay out visible skill tabs and display settings in the available panel size.
 local function build()
+    destroyPickers()
     needsBuild = false
     local scrollY = view and view.scrollY or 0
     local generation = state.getGeneration()
@@ -78,7 +86,11 @@ local function build()
     local bottomY = height - 85
     view = scrollView.new(root, {
         x = 2, y = 2, width = width - 4, height = math.max(1, bottomY - 6),
-        scrollStep = scrollStep
+        scrollStep = scrollStep,
+        -- Block Settings scrolling while one of its dropdown menus is open.
+        isBlocked = function()
+            return (profilePicker and profilePicker:isOpen()) or (overlayPicker and overlayPicker:isOpen())
+        end
     }, surface, isAttached)
     tooltip = compactTooltip.new(surface, isAttached)
 
@@ -106,7 +118,7 @@ local function build()
             selected = settings.showGainPlus ~= false },
         { text = "Show Artefacts", value = "showArtefacts",
             selected = settings.showArtefacts ~= false },
-        { text = "Show recent items overlay", value = "showOverlay",
+        { text = "Show items overlay", value = "showOverlay",
             selected = settings.showOverlay == true }
     }
     local hubChoices = {
@@ -115,7 +127,8 @@ local function build()
     }
     local controlsY = 24
     local hintY = controlsY + #displayChoices * 22
-    local backdropY = hintY + 22
+    local overlayModeY = hintY + 22
+    local backdropY = overlayModeY + 24
     local rowsY = backdropY + 22 + 4
     local opacityY = rowsY + 24
     local sliderY = opacityY + 20
@@ -200,6 +213,23 @@ local function build()
     })
     local hintInset = 22
     note(view.content, "Shift+drag to move Overlay.", rightX + hintInset, hintY, columnWidth - hintInset)
+    local overlayLabelWidth = 100
+    note(view.content, "Overlay items", rightX, overlayModeY + 2, overlayLabelWidth)
+    overlayPicker = picker.new(view.content, surface, queue, {
+        x = rightX + overlayLabelWidth, y = overlayModeY, width = columnWidth - overlayLabelWidth, height = 22,
+        entries = {
+            { text = "Recent Items", value = "recent" },
+            { text = "Pinned Items", value = "pinned" }
+        },
+        selectedIndex = settings.overlayMode == "pinned" and 2 or 1,
+        isAttached = isAttached, extendBelowWindow = true, dismissArea = root,
+        -- Save the mode for the character whose Settings view opened the list.
+        onSelect = function(mode)
+            if state.getGeneration() ~= generation then return end
+            state.setSetting("overlayMode", mode)
+            armedSkill, profileAction, needsBuild = nil, nil, true
+        end
+    })
     controls.checks(view.content, {
         { text = "Show overlay backdrop", value = "showOverlayBackdrop",
             selected = settings.showOverlayBackdrop == true }
@@ -242,6 +272,7 @@ local function build()
     opacitySlider:SetSize(columnWidth, sliderHeight)
     opacitySlider:Setup(opacityLimits.min, opacityLimits.max, opacity, 1, 1)
     opacitySlider.enabled = settings.showOverlayBackdrop == true
+    opacitySlider.labelsText.font = controls.labelFont
     opacitySlider.labelsText.colour = opacityValue.colour
     -- Update the percentage live and coalesce slider changes into one queued save.
     opacitySlider:Subscribe(ui.Hook.ONSELECTIONCHANGED, function(_, value)
@@ -281,21 +312,21 @@ local function build()
     local characterName = state.getCharacterName()
     local entries = { {
         text = not ready and "Loading profile..." or characterName and ("Current: " .. characterName) or "Current",
-        id = 1, account = target
+        value = target
     } }
     local selectedIndex = 1
     for _, profile in ipairs(profiles) do
         if profile.account ~= target then
             local index = #entries + 1
-            -- Keep labels inside the native ComboBox without showing tracking IDs.
+            -- Show names and counts while keeping the account key for selection.
             entries[index] = {
                 text = string.format("%s - %.0f items", profile.name, profile.count),
-                id = index, account = profile.account
+                value = profile.account
             }
             if selectedAccount == profile.account then selectedIndex = index end
         end
     end
-    local account = entries[selectedIndex].account
+    local account = entries[selectedIndex].value
     local isCurrent = account == target
     if selectedAccount ~= account and profileAction ~= "deleteAll" then
         profileAction = nil
@@ -313,19 +344,19 @@ local function build()
     local pickerY = bottomY + 23
     local pickerWidth = copyX - actionGap - 8
     if ready and #entries > 1 then
-        controls.combo(root, {
+        profilePicker = picker.new(root, surface, queue, {
             x = 8, y = pickerY, width = pickerWidth, height = 22,
-            entries = entries, selectedID = selectedIndex, maxVisibleEntries = 2,
-            -- Select a profile and clear confirmation or error state from the previous choice.
-            onChange = function(entryId)
-                local entry = entries[entryId]
-                if not entry then return end
-                selectedAccount = entry.account
+            entries = entries, selectedIndex = selectedIndex, maxVisibleEntries = 8, isAttached = isAttached,
+            extendBelowWindow = true,
+            -- Change the target only if the active character is still the same.
+            onSelect = function(accountKey)
+                if state.getGeneration() ~= generation then return end
+                selectedAccount = accountKey
                 profileAction, profileError, needsBuild = nil, nil, true
             end
         })
     else
-        -- A disabled native ComboBox can render an empty header. Keep the profile label visible.
+        -- Keep the profile visible while loading or when there is no other choice.
         local profileDisplay = controls.button(root, entries[1].text, nil, {
             x = 8, y = pickerY, width = pickerWidth, height = 22,
             disabled = true, disabledColour = 0xD9C7ABFF
@@ -409,7 +440,11 @@ function settingsPanel.open(actionQueue)
     if not windows.open(window, {
         title = "Resource Tracker settings",
         x = -305, y = -200, width = 600, height = 510, resizable = false
-    }) then return end
+    -- Dismiss open dropdown menus when the Settings window closes.
+    }, function()
+        if profilePicker then profilePicker:close() end
+        if overlayPicker then overlayPicker:close() end
+    end) then return end
     armedSkill, profileAction, selectedAccount, profileError = nil, nil, nil, nil
     needsBuild = true
     settingsPanel.refresh()
@@ -429,10 +464,13 @@ end
 -- Keep the Settings window and its scroll grip aligned during input.
 function settingsPanel.updateInput()
     windows.update(window, view)
+    if profilePicker then profilePicker:updateInput() end
+    if overlayPicker then overlayPicker:updateInput() end
 end
 
 -- Destroy the form before its window when the plugin unloads.
 function settingsPanel.destroy()
+    destroyPickers()
     if tooltip then tooltip:destroy(); tooltip = nil end
     windows.destroy(window, view)
     root, view, queue, armedSkill, profileAction, selectedAccount,

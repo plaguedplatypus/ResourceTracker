@@ -86,14 +86,17 @@ local function build(host)
     end)
 end
 
--- Rebuild the limited list of visible recent resources and its optional backdrop.
+-- Rebuild the visible recent or pinned resources and their optional backdrop.
 local function drawRows(settings)
     local entries = {}
     local hidden = settings.hiddenSkills or {}
+    local pinnedOnly = settings.overlayMode == "pinned"
     for key, item in pairs(state.getItems()) do
-        local definition = catalog.find(item.name, item.skill)
-        if resourceRow.isVisible(item, definition, hidden, settings.showArtefacts) then
-            entries[#entries + 1] = { item = item, key = key, definition = definition }
+        if not pinnedOnly or item.pinned == true then
+            local definition = catalog.find(item.name, item.skill)
+            if resourceRow.isVisible(item, definition, hidden, settings.showArtefacts) then
+                entries[#entries + 1] = { item = item, key = key, definition = definition }
+            end
         end
     end
     -- Sort recent gains first and use the resource key to break ties.

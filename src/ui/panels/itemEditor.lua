@@ -287,13 +287,12 @@ function itemEditor.drawExpanded(row, y, width, rowHeight, context, options)
     return bottom
 end
 
--- Keep the previous position unless an editor action asks to reveal its bottom.
+-- Scroll past the preserved position only when the expanded editor needs room.
 function itemEditor.restoreScroll(view, scroll, revealBottom)
     local height = view.root.height
     if revealBottom and revealBottom > scroll + height then
-        scroll = revealBottom - height + 3
+        view:SetScrollPosition(revealBottom - height + 3)
     end
-    view:SetScrollPosition(scroll)
 end
 
 return itemEditor

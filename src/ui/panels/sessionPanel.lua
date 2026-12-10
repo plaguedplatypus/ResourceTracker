@@ -5,6 +5,7 @@ local sessionCsv = require("src/session/sessionCsv")
 local windows = require("src/ui/components/window")
 local scrollView = require("src/ui/components/scrollView")
 local controls = require("src/ui/components/controls")
+local picker = require("src/ui/components/picker")
 local compactTooltip = require("src/ui/components/compactTooltip")
 
 local session = {}
@@ -14,7 +15,8 @@ local window = {}
 local root, view, tooltip
 local queue
 local page = "session"
-local historyIndex = 1
+local historyDay
+local historyPicker
 local historyClearArmed = false
 local exportText
 local shownGeneration = -1
@@ -166,7 +168,7 @@ local function buildSession(report)
         "A session starts with the first tracked resource after login or after New session. "
         .. "<br><br>It ends at logout or when you start another session. <br>Daily history keeps all gains.")
     -- Leave room for the button's text and padding.
-    local buttonWidth = math.ceil(utils.CalcTextWidth(id.Font.MUSEO_SANS_15PT_REGULAR, "Export Session")) + 45
+    local buttonWidth = math.ceil(utils.CalcTextWidth(controls.labelFont, "Export Session")) + 45
     -- Reserve room for the scrollbar and move the button below the heading at narrow widths.
     local buttonX = view.contentWidth - buttonWidth - 22
     local buttonY = y
@@ -207,34 +209,35 @@ local function buildSession(report)
     view:SetContentHeight(math.max(view.root.height, y + 4))
 end
 
--- The picker keeps every saved day directly reachable, even after months of
--- gathering history. Its own scroll view avoids making the report taller.
-local function buildHistory()
+-- Build the date picker and the report for the same selected day.
+local function buildHistory(surface, isAttached)
     local days = state.getSessionDays()
     local hasHistory = #days > 0
-    if historyIndex > #days then historyIndex = 1 end
-    -- Keep the picker outside the report view so its popup is not clipped.
+    -- Keep the selected date when new history changes the order of the entries.
+    local selectedIndex = 1
+    local entries = {}
+    for index, day in ipairs(days) do
+        entries[index] = { text = day, value = day }
+        if day == historyDay then selectedIndex = index end
+    end
+    local day = days[selectedIndex]
+    historyDay = day
+    local pickerX, pickerY, pickerHeight = 20, 45, 22
     local pickerWidth = math.min(root.width - 184, 220)
     if hasHistory then
-        local choices = {}
-        for index, day in ipairs(days) do
-            choices[index] = { text = day, id = index }
-        end
-        controls.combo(root, {
-            x = 20, y = 45, width = pickerWidth, height = 22,
-            entries = choices, selectedID = historyIndex, maxVisibleEntries = 8,
-            -- Switch to the chosen day and dismiss any export from the previous day.
-            onChange = function(entryId)
-                if not days[entryId] then return end
-                historyIndex = entryId
+        historyPicker = picker.new(root, surface, queue, {
+            x = pickerX, y = pickerY, width = pickerWidth, height = pickerHeight,
+            entries = entries, selectedIndex = selectedIndex, maxVisibleEntries = 8, isAttached = isAttached,
+            -- Rebuild the report for the clicked date and discard the old export.
+            onSelect = function(selectedDay)
+                historyDay = selectedDay
                 exportText = nil
                 rebuild = true
             end
         })
     else
-        -- Disabled combo fields can show a blank header.
         controls.button(root, "No saved days", nil, {
-            x = 20, y = 45, width = pickerWidth, height = 22
+            x = pickerX, y = pickerY, width = pickerWidth, height = pickerHeight
         })
     end
     -- Require a second click before clearing all saved daily summaries.
@@ -244,7 +247,7 @@ local function buildHistory()
             -- Persistent edits run during Logic, after this click callback.
             queue(function()
                 state.clearHistory()
-                historyIndex = 1
+                historyDay = nil
                 historyClearArmed = false
                 exportText = nil
                 rebuild = true
@@ -254,9 +257,8 @@ local function buildHistory()
             rebuild = true
         end
     end, { x = pickerWidth + 28, y = 45, width = 130, height = 22 })
-    -- Read the selected day and report when the export action runs.
+    -- Export the day shown in the picker even if newer history has since arrived.
     addExportButton(root, "Export Day", pickerWidth + 28, 71, 130, hasHistory, function()
-        local day = state.getSessionDays()[historyIndex]
         if day then return day, state.getSessionDay(day) end
     end)
     if not hasHistory then
@@ -265,7 +267,7 @@ local function buildHistory()
         view:SetContentHeight(view.root.height)
         return
     end
-    shownHistoryDay = days[historyIndex]
+    shownHistoryDay = day
     local report = state.getSessionDay(shownHistoryDay)
     local y = drawExport(55)
     label(view.content, "DAILY SUMMARY", 5, y, view.contentWidth - 10, nil, titleColour)
@@ -279,8 +281,14 @@ local function buildHistory()
     view:SetContentHeight(math.max(view.root.height, y + 4))
 end
 
+-- Invalidate the previous picker before its parent layer is removed.
+local function destroyHistoryPicker()
+    if historyPicker then historyPicker:destroy(); historyPicker = nil end
+end
+
 -- Rebuild the report and keep its scroll position when the same page refreshes.
 local function build(sessionReport)
+    destroyHistoryPicker()
     local scroll = not exportText and view and page == shownPage and view.scrollY or 0
     startedLabel, statusLabel, activeLabel, totalLabel = nil, nil, nil, nil
     shownHistoryDay, shownActiveSeconds = nil, nil
@@ -297,13 +305,12 @@ local function build(sessionReport)
     }
     for index, entry in ipairs(pages) do
         -- Switching pages rebuilds the report in the same movable window.
-        local button = controls.button(root, entry.text, function()
+        controls.button(root, entry.text, function()
             page = entry.id
             historyClearArmed = false
             exportText = nil
             rebuild = true
         end, { x = tabsX + (index - 1) * (tabWidth + tabGap), y = 4, width = tabWidth, height = 24 })
-        button.text.font = id.Font.MUSEO_SANS_15PT_REGULAR
     end
     local surface = window.surface
     -- Tie scrollbar and tooltip attachment checks to this window surface.
@@ -311,14 +318,16 @@ local function build(sessionReport)
         return window.surface == surface and windows.isAttached(window)
     end
     view = scrollView.new(root, {
-        x = 18, y = 43, width = width - 36, height = math.max(1, height - 61)
+        x = 18, y = 43, width = width - 36, height = math.max(1, height - 61),
+        -- Block the report's scrollbar grip while the date menu covers it.
+        isBlocked = function() return historyPicker and historyPicker:isOpen() end
     }, surface, isAttached)
     tooltip = compactTooltip.new(surface, isAttached)
     if page == "session" then
         buildSession(sessionReport or state.getSession())
         shownRevision = state.getSessionRevision()
     else
-        buildHistory()
+        buildHistory(surface, isAttached)
         shownRevision = state.getSessionHistoryRevision()
     end
     shownGeneration = state.getGeneration()
@@ -340,6 +349,7 @@ function session.open(actionQueue)
         resizable = true, minWidth = 330, minHeight = 240
     -- Hide transient help and clear the export field when the window closes.
     }, function()
+        if historyPicker then historyPicker:close() end
         if tooltip then tooltip:hide() end
         if exportText then exportText, rebuild = nil, true end
     end) then return end
@@ -373,7 +383,7 @@ function session.refresh()
     -- Keep the CSV field selected while gathering updates the underlying reports.
     if exportText then return end
     if page == "history" then
-        if shownRevision ~= state.getSessionHistoryRevision() then
+        if shownRevision ~= state.getSessionHistoryRevision() and not (historyPicker and historyPicker:isOpen()) then
             build()
         elseif shownHistoryDay then
             updateActiveTime(state.getSessionDayActiveSeconds(shownHistoryDay))
@@ -408,14 +418,16 @@ end
 -- Keep the window and scroll grip aligned while the player moves or resizes it.
 function session.updateInput()
     windows.update(window, view)
+    if historyPicker then historyPicker:updateInput() end
 end
 
 -- Release the report and window when the plugin unloads.
 function session.destroy()
+    destroyHistoryPicker()
     if tooltip then tooltip:destroy(); tooltip = nil end
     windows.destroy(window, view)
     root, view = nil, nil
-    exportText = nil
+    historyDay, exportText = nil, nil
 end
 
 return session

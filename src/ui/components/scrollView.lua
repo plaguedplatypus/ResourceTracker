@@ -7,6 +7,7 @@ scrollView.__index = scrollView
 local barWidth, arrowHeight, minimumThumbHeight = 14, 13, 14
 local wheelHook = "resourceTrackerScroll"
 local segmentCapHeight = 4
+local wheelEasePerTick = 0.45
 
 -- Create scrollbar artwork that leaves hit handling to the owning control.
 local function scrollbarSprite(parent, spriteId)
@@ -29,9 +30,14 @@ local function addSegments(parent, minimumHeight, topId, middleId, bottomId)
     bottom:SetSize(barWidth, capHeight)
 end
 
--- Allow the thumb to be grabbed only while scrolling is available and unblocked.
+-- Prevent scrolling behind a popup or on a hidden view.
+local function canScroll(view)
+    return view.isVisible() and not (view.isBlocked and view.isBlocked())
+end
+
+-- A draggable thumb also needs a visible scrollbar.
 local function canGrab(view)
-    return view.isVisible() and not view.bar.hidden and not (view.isBlocked and view.isBlocked())
+    return not view.bar.hidden and canScroll(view)
 end
 
 -- Keep the capture-layer grip over the rendered thumb and cancel invalid drags.
@@ -55,13 +61,40 @@ function scrollView:updateGrip()
     if self.grip.height ~= self.thumb.height then self.grip:SetSize(barWidth, self.thumb.height) end
 end
 
--- Clamp the scroll position and align the content, thumb, and grip.
+-- Keep offsets in whole pixels within the scrollable distance.
+local function clampPosition(view, y)
+    local limit = math.max(0, view.contentHeight - view.root.height)
+    return math.max(0, math.min(limit, math.floor(y + 0.5)))
+end
+
+-- Move both the content and scrollbar to the current offset.
+local function applyPosition(view, y)
+    local limit = view.contentHeight - view.root.height
+    view.scrollY = clampPosition(view, y)
+    view.content:SetPos(0, -view.scrollY)
+    local thumbY = limit > 0 and math.floor(view.thumbTravel * view.scrollY / limit + 0.5) or 0
+    view.thumb:SetPos(0, arrowHeight + thumbY)
+    view:updateGrip()
+end
+
+-- Apply a direct jump or drag and cancel any pending wheel movement.
 function scrollView:SetScrollPosition(y)
-    local limit = math.max(0, self.contentHeight - self.root.height)
-    self.scrollY = math.max(0, math.min(limit, math.floor(y + 0.5)))
-    self.content:SetPos(0, -self.scrollY)
-    local thumbY = limit > 0 and math.floor(self.thumbTravel * self.scrollY / limit + 0.5) or 0
-    self.thumb:SetPos(0, arrowHeight + thumbY)
+    self.wheelTarget = nil
+    applyPosition(self, y)
+end
+
+-- Ease toward the accumulated wheel target on Logic and keep the grip aligned.
+function scrollView:updateInput()
+    local target = self.wheelTarget
+    if target and self.isAttached() and canScroll(self) then
+        local remaining = target - self.scrollY
+        local step = math.ceil(math.abs(remaining) * wheelEasePerTick)
+        local nextY = self.scrollY + (remaining < 0 and -step or step)
+        if nextY == target then self.wheelTarget = nil end
+        applyPosition(self, nextY)
+        return
+    end
+    self.wheelTarget = nil
     self:updateGrip()
 end
 
@@ -85,7 +118,9 @@ function scrollView:SetContentHeight(height)
     local thumbHeight = math.min(math.max(1, trackHeight - 1), math.max(minimumThumbHeight, proportionalHeight))
     self.thumbTravel = trackHeight - thumbHeight
     self.thumb:SetSize(barWidth, thumbHeight)
-    self:SetScrollPosition(self.scrollY)
+    -- Keep a pending wheel target across resource row refreshes.
+    if self.wheelTarget then self.wheelTarget = clampPosition(self, self.wheelTarget) end
+    applyPosition(self, self.scrollY)
 end
 
 -- Interactive children can intercept the wheel. Bind the new rows after a redraw.
@@ -156,10 +191,14 @@ function scrollView.new(parent, options, captureLayer, isAttached)
         isAttached = isAttached, isVisible = isVisible, isBlocked = options.isBlocked,
     }, scrollView)
     local step = options.scrollStep or 32
-    -- Consume the wheel only while the attached viewport has overflow.
+    -- Accumulate wheel movement and let Logic move smoothly toward the target.
     view.onWheel = function(_, delta)
-        if delta == 0 or not isVisible() or view.contentHeight <= root.height then return true end
-        view:ScrollBy(delta * step)
+        if delta == 0 or not isAttached() or not canScroll(view) or view.contentHeight <= root.height then
+            return true
+        end
+        if not dragCapture.isActive(grip) then
+            view.wheelTarget = clampPosition(view, (view.wheelTarget or view.scrollY) + delta * step)
+        end
         return false
     end
     root:Subscribe(ui.Hook.ONSCROLLWHEEL, wheelHook, view.onWheel)
@@ -194,6 +233,7 @@ function scrollView.new(parent, options, captureLayer, isAttached)
     -- Capture the starting offset and scroll ratio for the thumb drag.
     dragCapture.bind(grip, isAttached, function()
         if not canGrab(view) or view.thumbTravel <= 0 then return end
+        view.wheelTarget = nil
         local start = view.scrollY
         local ratio = (view.contentHeight - root.height) / view.thumbTravel
         -- Convert vertical pointer movement to content movement while the thumb is usable.

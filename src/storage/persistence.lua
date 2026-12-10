@@ -180,6 +180,7 @@ function persistence.load(accountId)
         data.settings.showArtefacts = settings.showArtefacts ~= false
         data.settings.hidePluginHubRibbon = settings.hidePluginHubRibbon == true
         data.settings.showOverlay = settings.showOverlay == true
+        data.settings.overlayMode = settings.overlayMode == "pinned" and "pinned" or "recent"
         data.settings.showOverlayBackdrop = settings.showOverlayBackdrop == true
         local opacity, opacityLimits = settings.overlayBackdropOpacity, persistence.overlayBackdropOpacity
         if nonNegativeInteger(opacity) and opacity >= opacityLimits.min and opacity <= opacityLimits.max then

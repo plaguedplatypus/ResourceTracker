@@ -13,6 +13,7 @@ local itemEditor = require("src/ui/panels/itemEditor")
 local resourceRow = require("src/ui/components/resourceRow")
 local compactTooltip = require("src/ui/components/compactTooltip")
 local controls = require("src/ui/components/controls")
+local picker = require("src/ui/components/picker")
 local scrollView = require("src/ui/components/scrollView")
 
 local panel = {}
@@ -31,7 +32,7 @@ local root, list, selected
 local requestedTabOffset, shownCategory = 0, nil
 local pending = {}
 local tooltip, captureLayer, captureAttached
-local groupMenu, menuCover
+local groupPicker
 local shownRevision, shownLayout, shownWidth, shownHeight = -1, "", 0, 0
 local shownGeneration = -1
 local shownOwned
@@ -248,97 +249,34 @@ local function releaseCapture()
     list, tooltip, captureLayer, captureAttached = nil, nil, nil, nil
 end
 
+-- Invalidate the group picker and release its scrollbar grip before the Hub changes.
+local function destroyGroupPicker()
+    if groupPicker then groupPicker:destroy(); groupPicker = nil end
+end
+
 -- Drop stale Hub references when the client has already removed the page.
 local function forgetUi()
+    destroyGroupPicker()
     releaseCapture()
     selected, shownOwned = nil, nil
     itemEditor.forget()
-    groupMenu, menuCover, root = nil, nil, nil
-end
-
--- Remove the picker before the Hub page is rebuilt or destroyed.
-local function closeGroupMenu()
-    if groupMenu then groupMenu:Destroy(); groupMenu = nil end
-    if menuCover then menuCover:Destroy(); menuCover = nil end
+    root = nil
 end
 
 -- Destroy the mounted tracker controls before rebuilding or releasing the page.
 local function destroyUi()
-    closeGroupMenu()
+    destroyGroupPicker()
     itemEditor.clear()
     releaseCapture()
     if root then root:Destroy(); root = nil end
 end
 
--- Create the menu after the resource view so it covers that view's scrollbar.
--- The existing button remains the visible picker; the list supplies scrolling.
-local function openGroupMenu(groups, current, activeGroup, x, y, width)
-    local panelRoot = root
-    local panelWidth, panelHeight = root.width, root.height
-    local menuWidth = math.min(panelWidth - 8, math.max(width, 180))
-    -- Catch outside clicks without letting the covered tracker rows act on them.
-    menuCover = ui.Layer.new(root)
-    menuCover:SetSize(panelWidth, panelHeight)
-    menuCover.clickthrough = false
-    local outside = ui.Rectangle.new(menuCover)
-    outside:SetSize(panelWidth, panelHeight)
-    outside.clickthrough = false
-    outside.fill = true
-    outside.colour = Vector4.new(0, 0, 0, 0.001)
-    -- Queue dismissal without passing the click to the underlying resource rows.
-    outside:Subscribe(ui.Hook.ONCLICK, function()
-        -- Close the menu only if the click came from the current tracker root.
-        panel.queue(function()
-            if root == panelRoot then closeGroupMenu() end
-        end)
-        return false
-    end)
-    groupMenu = ui.List.new(menuCover)
-    groupMenu.stylesheetID = id.StyleSheet.DROPDOWN_DEFAULT
-    groupMenu.clickthrough = false
-    groupMenu.entryHeight = 22
-    groupMenu.dropdownMaxVisibleEntries = 0
-    -- Include the native style's padding so the last row fits at full height.
-    local margin = groupMenu.contentMargin
-    local fullHeight = #groups * groupMenu.entryHeight + margin.top + margin.bottom
-    local menuHeight = math.min(fullHeight, math.max(46, panelHeight - y - 4))
-    groupMenu.scrollbar.visible = menuHeight < fullHeight
-    groupMenu:SetPos(math.min(x, panelWidth - menuWidth - 4), y)
-    groupMenu:SetSize(menuWidth, menuHeight)
-    -- Each click is a picker choice. A highlighted entry must still be clickable.
-    groupMenu.maxSelected = #groups
-    groupMenu.entryText.font = id.Font.MUSEO_SANS_11PT_REGULAR
-    for index, group in ipairs(groups) do
-        groupMenu:Add(trackerRows.groupLabel(group), index)
-        if group == activeGroup then groupMenu:SetEntrySelected(index, true) end
-    end
-    -- Treat a click on the selected entry like a click on any other group.
-    groupMenu:Subscribe(ui.Hook.ONSELECTIONCHANGED, function(_, index, reason)
-        if reason ~= ui.SelectionChangeEvent.SELECTED and reason ~= ui.SelectionChangeEvent.DESELECTED then return end
-        local group = groups[index]
-        if not group then return end
-        local menu = groupMenu
-        -- Ignore choices from replaced menus and save the filter for its original skill.
-        panel.queue(function()
-            if root ~= panelRoot or groupMenu ~= menu or not hasUi() then return end
-            closeGroupMenu()
-            if state.getSettings().category ~= current then
-                state.setSetting("category", current)
-            end
-            state.setGroup(current, group)
-        end)
-    end)
-    menuCover:MoveToFront()
-end
-
 -- Add bank-tab artwork and keep the hover effect limited to unselected tabs.
 local function addTabBackground(tab, selected)
-    -- Offset the transparent top margin in the bank artwork while keeping the bottom aligned.
-    local artworkTopInset = 2
     local background = ui.Sprite.new(tab)
-    background:SetPos(0, -artworkTopInset)
-    background:SetSize(0, artworkTopInset, 1, 1)
-    background.spriteID = selected and id.Sprite.BANK_TABS_1 or id.Sprite.BANK_TABS_0
+    background:SetSize(0, 0, 1, 1)
+    background.spriteID = selected and id.Sprite.BANK_TABS_HORIZONTAL_1
+        or id.Sprite.BANK_TABS_HORIZONTAL_0
     background.clickthrough = true
     if not selected then
         -- Apply the hover alpha to an unselected tab.
@@ -400,8 +338,10 @@ local function build()
     else
         visible[1] = { id = "easterEgg" }
     end
-    local tabWidth, tabHeight, arrowWidth = 34, 38, 14
-    local sessionX, tabY = 1, 0
+    local tabWidth, tabHeight, arrowWidth = 28, 30, 14
+    local sessionX = 1
+    -- Leave a gap under the ribbon when it occupies the top of the Hub.
+    local tabY = settings.hidePluginHubRibbon == true and 0 or 3
     -- The paging arrows and Session shortcut sit above the skill icon baseline.
     local shortcutBottom = tabHeight - 5
     local skillIconBottom = tabHeight - 2
@@ -483,7 +423,7 @@ local function build()
         end)
         tooltip:bind(tab, "Session and Daily History")
         local icon = ui.Sprite.new(tab)
-        icon:SetPos(5, shortcutBottom - 24)
+        icon:SetPos((tabWidth - 24) // 2, shortcutBottom - 24)
         icon:SetSize(24, 24)
         icon.spriteID = id.Sprite.STONEMENUSIDEICONS_15
         icon.clickthrough = true
@@ -521,7 +461,7 @@ local function build()
         local sprite = isEasterEgg and id.Sprite.EASTER24_EGG_HUNT_RIBBON_ICON or icons[skill]
         if sprite then
             local icon = ui.Sprite.new(tab)
-            icon:SetPos(4, skillIconBottom - 27)
+            icon:SetPos((tabWidth - 25) // 2, skillIconBottom - 27)
             icon:SetSize(25, 27)
             icon.spriteID = sprite
             icon.clickthrough = true
@@ -530,7 +470,7 @@ local function build()
                 (Plugin.resources.seren or Plugin.resources["seren.png"])
             if image then
                 local icon = ui.Sprite.new(tab)
-                icon:SetPos(7, skillIconBottom - 24)
+                icon:SetPos((tabWidth - 19) // 2, skillIconBottom - 24)
                 icon:SetSize(19, 24)
                 icon.sprite = image
                 icon.clickthrough = true
@@ -565,31 +505,36 @@ local function build()
     end
     local groups = catalog.getGroups(current)
     if hasVisibleTabs and #groups > 1 then
-        local group = activeGroup
         local groupX = current == "ports" and 4 or sortWidth + 8
         local groupWidth = width - groupX - 4
-        local panelRoot = root
-        controls.button(root, trackerRows.groupLabel(group),
-            -- Queue a toggle for the group menu below this button.
-            function()
-                -- Toggle the group menu if the expected tracker root is still attached.
-                panel.queue(function()
-                    if root ~= panelRoot or not hasUi() then return end
-                    if groupMenu then
-                        closeGroupMenu()
-                    else
-                        openGroupMenu(groups, current, group, groupX,
-                            controlY + 22, groupWidth)
-                    end
-                end)
-            end, { x = groupX, y = controlY, height = 22,
-                width = groupWidth })
+        local choices = {}
+        local selectedIndex = 1
+        for index, group in ipairs(groups) do
+            choices[index] = { text = trackerRows.groupLabel(group), value = group }
+            if group == activeGroup then selectedIndex = index end
+        end
+        groupPicker = picker.new(root, captureLayer, panel.queue, {
+            x = groupX, y = controlY, width = groupWidth, height = 22, minMenuWidth = 180,
+            entries = choices, selectedIndex = selectedIndex, isCaptureAttached = captureAttached,
+            -- The Hub can recycle the page while its screen-layer scrollbar still exists.
+            isAttached = function()
+                return root == contextRoot and hasHubPage()
+                    and hubPage:GetChild(contextRoot.categoryID, contextRoot.dynamicID) == contextRoot
+            end,
+            -- Save the filter for the skill whose picker was opened.
+            onSelect = function(group)
+                if state.getSettings().category ~= current then
+                    state.setSetting("category", current)
+                end
+                state.setGroup(current, group)
+            end
+        })
     end
     local listY = hasVisibleTabs and controlY + 25 or controlY
     list = scrollView.new(root, {
         x = 2, y = listY, width = width - 4, height = math.max(1, height - listY - 2),
         -- Disable the list's thumb grab while the group picker covers it.
-        scrollStep = 24, isBlocked = function() return menuCover ~= nil end
+        scrollStep = 24, isBlocked = function() return groupPicker and groupPicker:isOpen() end
     }, captureLayer, captureAttached)
     drawRows(settings)
     shownWidth, shownHeight = width, height
@@ -690,8 +635,13 @@ function panel.updateInput()
     if hubPage and not hasHubPage() then
         releaseHubPage()
     elseif list and captureAttached() then
-        list:updateGrip()
-        if not hasVisibleHubPage() then tooltip:hide() end
+        list:updateInput()
+        if hasVisibleHubPage() then
+            if groupPicker then groupPicker:updateInput() end
+        else
+            if groupPicker then groupPicker:close() end
+            tooltip:hide()
+        end
     end
 end
 

@@ -43,7 +43,9 @@ end
 local function addBackground(frame, options)
     if options.parchment then
         local parchment = ui.Sprite.new(frame)
-        parchment:SetSize(0, 0, 1, 1)
+        -- Let the frame clip the bottom of the parchment as the window resizes.
+        local parchmentHeightScale = 1.03
+        parchment:SetSize(0, 0, 1, parchmentHeightScale)
         parchment.spriteID = id.Sprite.RS3_PARCHMENT_SCROLL_BACKGROUND
         parchment.clickthrough = false
     else
@@ -52,9 +54,16 @@ local function addBackground(frame, options)
         background.fill = true
         background.rgba = 0x241C14FF
         background.clickthrough = false
+
+        -- Tile at the original scale and keep the solid backdrop under transparency.
+        local texture = ui.Sprite.new(frame)
+        texture:SetSize(0, 0, 1, 1)
+        texture.spriteID = id.Sprite.BACKGROUND_TEXTURE
+        texture.isTiling = true
+        texture.clickthrough = true
     end
 
-    -- Both windows share the same title bar. The parchment is the Session window's frame.
+    -- Paint the shared title bar and border over either background.
     local header = ui.Rectangle.new(frame)
     header:SetSize(0, headerHeight, 1, 0)
     header.fill = true
@@ -68,20 +77,18 @@ local function addBackground(frame, options)
     accent.rgba = 0x9C7846FF
     accent.clickthrough = true
 
-    if not options.parchment then
-        local rim = ui.Rectangle.new(frame)
-        rim:SetSize(0, 0, 1, 1)
-        rim.fill = false
-        rim.rgba = 0x80613AFF
-        rim.clickthrough = true
+    local rim = ui.Rectangle.new(frame)
+    rim:SetSize(0, 0, 1, 1)
+    rim.fill = false
+    rim.rgba = 0x80613AFF
+    rim.clickthrough = true
 
-        local bevel = ui.Rectangle.new(frame)
-        bevel:SetPos(1, 1)
-        bevel:SetSize(-2, -2, 1, 1)
-        bevel.fill = false
-        bevel.rgba = 0x4B3825FF
-        bevel.clickthrough = true
-    end
+    local bevel = ui.Rectangle.new(frame)
+    bevel:SetPos(1, 1)
+    bevel:SetSize(-2, -2, 1, 1)
+    bevel.fill = false
+    bevel.rgba = 0x4B3825FF
+    bevel.clickthrough = true
 
     local title = ui.Text.new(frame)
     title:SetPos(6, 2)
@@ -163,16 +170,35 @@ function windows.open(window, options, onClose)
         end)
     end
 
+    -- The native button handles presses while the separate sprite supplies its artwork.
+    local closeSize, closeX, closeY = 20, -23, 1
+    local closeSprite = id.Sprite.LEGACY_BTN_CLOSE_24PX_0
+    local closeIcon = ui.Sprite.new(frame)
+    closeIcon:SetPos(closeX, closeY, 1, 0)
+    closeIcon:SetSize(closeSize, closeSize)
+    closeIcon.spriteID = closeSprite
+    closeIcon.clickthrough = true
     -- Hide the window, cancel its drags, and notify the panel.
-    local close = controls.button(frame, "X", function()
+    local close = controls.button(frame, "", function()
         if not isAttached() then return end
         dragCapture.cancel(window.moveHandle)
         dragCapture.cancel(window.resizeHandle)
+        closeIcon.spriteID = closeSprite
         window.isOpen = false
         surface.hidden = true
         if onClose then onClose() end
-    end, { x = 0, y = 2, width = 20, height = 17 })
-    close:SetPos(-23, 2, 1, 0)
+    end, { x = 0, y = closeY, width = closeSize, height = closeSize })
+    close:SetPos(closeX, closeY, 1, 0)
+    close.sprite.alpha = 0
+    closeIcon:MoveToFront()
+    -- Swap to the hover sprite while the pointer is over the button.
+    close:Subscribe(ui.Hook.ONMOUSEOVER, function()
+        closeIcon.spriteID = id.Sprite.LEGACY_BTN_CLOSE_24PX_1
+    end)
+    -- Restore the standard close sprite as the pointer leaves.
+    close:Subscribe(ui.Hook.ONMOUSELEAVE, function()
+        closeIcon.spriteID = closeSprite
+    end)
 
     place(window, surface.width // 2 + options.x, surface.height // 2 + options.y)
     window.isOpen = true
@@ -199,7 +225,7 @@ function windows.update(window, view)
     else
         positionGrips(window)
     end
-    if view then view:updateGrip() end
+    if view then view:updateInput() end
 end
 
 -- Cancel input and release the window surface and any attached scroll grip.
