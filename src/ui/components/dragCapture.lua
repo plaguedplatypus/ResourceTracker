@@ -53,10 +53,10 @@ function dragCapture.cancel(handle)
     if dragCapture.isActive(handle) then finish() end
 end
 
--- Expand a newly captured grip or finish a released or detached drag.
+-- Expand a newly captured grip or finish a released, detached, or hidden drag.
 function dragCapture.update()
     if not active then return end
-    if active.released or not active.isAttached() then
+    if active.released or not active.isAttached() or not active.handle.visibleGlobal then
         finish()
     elseif not active.expanded then
         -- Expand after click callbacks so queued coordinates still use the original grip.

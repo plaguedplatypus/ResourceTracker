@@ -8,7 +8,7 @@ local hoverExpires = {}
 
 -- The owner supplies attachment checks because the client can replace its UI.
 function compactTooltip.new(parent, isAttached)
-    local layer = ui.Layer.new(parent)
+    local layer = ui.Layer.new(parent, parent.categoryID < 0 and 0 or nil)
     layer.hidden = true
     layer.clickthrough = true
     local backdrop = ui.Rectangle.new(layer)
@@ -47,45 +47,113 @@ function compactTooltip:hide()
     if self.layer and self.isAttached() then self.layer.hidden = true end
 end
 
--- Measure new text once and position the tooltip within its parent.
-function compactTooltip:show(target, text, offsetX, anchorWidth)
-    if not self.layer or not self.isAttached() or not target.visibleGlobal then return end
-    if self.text ~= text then
-        local font = config.Font.MUSEO_SANS_11PT_REGULAR
-        local width = math.max(21, math.min(260, font:GetStringWidth(text, false) + 16))
-        local height = font:GetStringHeightAndLineCount(text, width - 14,
-            font.baseline, false, false, false) + 8
-        self.width, self.height, self.text = width, height, text
-        self.layer:SetSize(width, height)
-        self.label.content = text
+-- An explicit anchor returns absolute x, y, width, and height on every hover.
+-- Without one, use the target bounds and the optional horizontal offsets.
+local function place(self, target, width, height, options)
+    local x, y, anchorWidth, anchorHeight
+    if options.anchor then
+        x, y, anchorWidth, anchorHeight = options.anchor()
+    else
+        local position = target.xyGlobal
+        x, y = position.x + (options.offsetX or 0), position.y
+        anchorWidth, anchorHeight = options.anchorWidth or target.width, target.height
     end
-
-    local position, parentPos = target.xyGlobal, self.parent.xyGlobal
-    local x = position.x - parentPos.x + (offsetX or 0) + ((anchorWidth or target.width) - self.width) / 2
-    local y = position.y - parentPos.y - self.height
-    if y < 0 then y = position.y - parentPos.y + target.height end
-    x = math.floor(math.max(0, math.min(x, self.parent.width - self.width)))
-    y = math.floor(math.max(0, math.min(y, self.parent.height - self.height)))
-    if self.layer.x ~= x or self.layer.y ~= y then self.layer:SetPos(x, y) end
-    if self.layer.hidden then
-        self.layer.hidden = false
-        self.layer:MoveToFront()
+    local parentPos, gap = self.parent.xyGlobal, options.gap or 0
+    local left = x - parentPos.x + (anchorWidth - width) / 2
+    local above = y - parentPos.y - height - gap
+    local below = y - parentPos.y + anchorHeight + gap
+    local top = above
+    if options.preferBelow then
+        top = below + height <= self.parent.height and below or above
+    elseif above < 0 then
+        top = below
+    end
+    left = math.floor(math.max(0, math.min(left, self.parent.width - width)))
+    top = math.floor(math.max(0, math.min(top, self.parent.height - height)))
+    local layer = self.layer
+    if layer.width ~= width or layer.height ~= height then layer:SetSize(width, height) end
+    if layer.x ~= left or layer.y ~= top then layer:SetPos(left, top) end
+    if layer.hidden then
+        layer.hidden = false
+        layer:MoveToFront()
     end
     self.target = target
     hoverExpires[self] = logicTick + hoverGraceTicks
 end
 
--- Bind one tooltip to a target without taking input away from it.
-function compactTooltip:bind(target, text, offsetX, anchorWidth)
-    -- Renew the same target tooltip on entry and on hover repeat.
-    local function show()
-        self:show(target, text, offsetX, anchorWidth)
+local function canShow(self, target)
+    return self.layer and self.isAttached() and target.visibleGlobal
+end
+
+local function showText(self, target, text, options)
+    if not canShow(self, target) then return end
+    local maxWidth = options.maxWidth
+    if self.text ~= text or self.maxWidth ~= maxWidth then
+        local font = config.Font.MUSEO_SANS_11PT_REGULAR
+        local textWidth
+        if maxWidth then
+            textWidth = font:GetStringWidthMultiline(text, maxWidth - 14, false, false, false)
+        else
+            textWidth = font:GetStringWidth(text, false)
+        end
+        local width = math.max(21, math.min(maxWidth or 260, textWidth + 16))
+        local height = font:GetStringHeightAndLineCount(text, width - 14,
+            font.baseline, false, false, false) + 8
+        self.width, self.height, self.text, self.maxWidth = width, height, text, maxWidth
+        self.label.content = text
     end
-    target:Subscribe(ui.Hook.ONMOUSEOVER, "resourceTrackerTooltip", show)
-    target:Subscribe(ui.Hook.ONMOUSEREPEAT, "resourceTrackerTooltip", show)
-    -- Hide only if the pointer leaves the target that owns the visible tooltip.
-    target:Subscribe(ui.Hook.ONMOUSELEAVE, "resourceTrackerTooltip", function()
+    if self.label.hidden then
+        if self.contentLayer then self.contentLayer.hidden = true end
+        self.label.hidden = false
+    end
+    local alignment = options.centerText and ui.AlignMode.CENTRE or ui.AlignMode.TOPLEFT
+    if self.label.alignHorizontal ~= alignment then self.label.alignHorizontal = alignment end
+    place(self, target, self.width, self.height, options)
+end
+
+function compactTooltip:show(target, text, offsetX, anchorWidth)
+    showText(self, target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
+end
+
+-- Renew the current tooltip on hover repeat and only hide it for its own target.
+local function bindHover(self, target, show)
+    target:Subscribe(ui.Hook.ONMOUSEOVER, "compactTooltip", show)
+    target:Subscribe(ui.Hook.ONMOUSEREPEAT, "compactTooltip", show)
+    target:Subscribe(ui.Hook.ONMOUSELEAVE, "compactTooltip", function()
         if self.target == target then self:hide() end
+    end)
+end
+
+function compactTooltip:bind(target, text, offsetX, anchorWidth)
+    self:bindText(target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
+end
+
+-- Options may specify an anchor, maximum width, gap, and text alignment.
+function compactTooltip:bindText(target, text, options)
+    bindHover(self, target, function()
+        showText(self, target, text, options)
+    end)
+end
+
+-- build(layer) creates click-through children and returns an updater for value.
+-- The options provide the tooltip size and optional anchor and placement.
+function compactTooltip:bindContent(target, options, build, value)
+    bindHover(self, target, function()
+        if not canShow(self, target) then return end
+        local builderChanged = self.contentBuilder ~= build
+        if builderChanged then
+            if self.contentLayer then self.contentLayer:Destroy() end
+            local content = ui.Layer.new(self.layer)
+            content:SetSize(0, 0, 1, 1)
+            content.clickthrough = true
+            self.contentLayer, self.contentBuilder, self.updateContent = content, build, build(content)
+        end
+        if builderChanged or self.target ~= target or self.contentValue ~= value or not self.label.hidden then
+            self.updateContent(value)
+            self.contentValue = value
+            self.contentLayer.hidden, self.label.hidden = false, true
+        end
+        place(self, target, options.width, options.height, options)
     end)
 end
 
@@ -103,6 +171,7 @@ function compactTooltip:destroy()
     hoverExpires[self] = nil
     if self.layer and self.isAttached() then self.layer:Destroy() end
     self.layer, self.target = nil, nil
+    self.contentLayer, self.contentBuilder, self.updateContent, self.contentValue = nil, nil, nil, nil
 end
 
 return compactTooltip

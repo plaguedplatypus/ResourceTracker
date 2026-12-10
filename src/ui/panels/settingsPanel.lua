@@ -10,7 +10,7 @@ local compactTooltip = require("src/ui/components/compactTooltip")
 
 local settingsPanel = {}
 -- Owns the settings window opened from the Hub footer.
-local window = {}
+local window
 local root, view, queue
 local tooltip, profilePicker, overlayPicker
 local armedSkill, profileAction, selectedAccount, profileError, needsBuild
@@ -81,7 +81,7 @@ local function build()
     local surface = window.surface
     -- Reject scroll and tooltip operations if this Settings surface was replaced.
     local function isAttached()
-        return window.surface == surface and windows.isAttached(window)
+        return windows.isAttached(window) and window.surface == surface
     end
     local bottomY = height - 85
     view = scrollView.new(root, {
@@ -435,16 +435,17 @@ end
 
 -- Reopen the same movable window so its position and size survive closing it.
 function settingsPanel.open(actionQueue)
-    if window.surface and not windows.isAttached(window) then settingsPanel.destroy() end
+    if window and not windows.isAttached(window) then settingsPanel.destroy() end
     queue = actionQueue
-    if not windows.open(window, {
-        title = "Resource Tracker settings",
+    window = windows.open(window, {
+        title = "Resource Tracker settings", style = "stone",
         x = -305, y = -200, width = 600, height = 510, resizable = false
     -- Dismiss open dropdown menus when the Settings window closes.
     }, function()
         if profilePicker then profilePicker:close() end
         if overlayPicker then overlayPicker:close() end
-    end) then return end
+    end)
+    if not window then return end
     armedSkill, profileAction, selectedAccount, profileError = nil, nil, nil, nil
     needsBuild = true
     settingsPanel.refresh()
@@ -452,7 +453,7 @@ end
 
 -- Reflow the form after settings edits or a window resize.
 function settingsPanel.refresh()
-    if not window.isOpen then return end
+    if not window or not window.isOpen then return end
     if not windows.isAttached(window) then
         settingsPanel.destroy()
         return
@@ -473,6 +474,7 @@ function settingsPanel.destroy()
     destroyPickers()
     if tooltip then tooltip:destroy(); tooltip = nil end
     windows.destroy(window, view)
+    window = nil
     root, view, queue, armedSkill, profileAction, selectedAccount,
         profileError, needsBuild = nil, nil, nil, nil, nil, nil, nil, nil
     shownGeneration = -1

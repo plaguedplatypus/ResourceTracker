@@ -11,7 +11,7 @@ local compactTooltip = require("src/ui/components/compactTooltip")
 local session = {}
 -- Owns the current session and daily history reports in a resizable window.
 -- Their live clock and rates can update independently of the item rows.
-local window = {}
+local window
 local root, view, tooltip
 local queue
 local page = "session"
@@ -70,7 +70,7 @@ local function addExportButton(owner, text, x, y, width, enabled, getReport)
     controls.button(owner, text, function()
         -- Ignore stale export requests and format the report as it exists at execution time.
         queue(function()
-            if not window.isOpen or root ~= buttonRoot or page ~= buttonPage
+            if not window or not window.isOpen or root ~= buttonRoot or page ~= buttonPage
                 or state.getGeneration() ~= generation then return end
             local period, report = getReport()
             if not report or #report.items == 0 then return end
@@ -310,12 +310,12 @@ local function build(sessionReport)
             historyClearArmed = false
             exportText = nil
             rebuild = true
-        end, { x = tabsX + (index - 1) * (tabWidth + tabGap), y = 4, width = tabWidth, height = 24 })
+        end, { x = tabsX + (index - 1) * (tabWidth + tabGap), y = 9, width = tabWidth, height = 24 })
     end
     local surface = window.surface
     -- Tie scrollbar and tooltip attachment checks to this window surface.
     local function isAttached()
-        return window.surface == surface and windows.isAttached(window)
+        return windows.isAttached(window) and window.surface == surface
     end
     view = scrollView.new(root, {
         x = 18, y = 43, width = width - 36, height = math.max(1, height - 61),
@@ -340,10 +340,10 @@ end
 
 -- Reopen the same draggable window so its player-chosen position is retained.
 function session.open(actionQueue)
-    if window.surface and not windows.isAttached(window) then session.destroy() end
+    if window and not windows.isAttached(window) then session.destroy() end
     queue = actionQueue
-    if not windows.open(window, {
-        title = "Resource Tracker Session",
+    window = windows.open(window, {
+        title = "Resource Tracker Session", style = "stone",
         parchment = true,
         x = -215, y = -185, width = 430, height = 370,
         resizable = true, minWidth = 330, minHeight = 240
@@ -352,7 +352,8 @@ function session.open(actionQueue)
         if historyPicker then historyPicker:close() end
         if tooltip then tooltip:hide() end
         if exportText then exportText, rebuild = nil, true end
-    end) then return end
+    end)
+    if not window then return end
     session.refresh()
 end
 
@@ -368,7 +369,7 @@ end
 
 -- Update live values without replacing the report on every resource gain.
 function session.refresh()
-    if not window.isOpen then return end
+    if not window or not window.isOpen then return end
     if not windows.isAttached(window) then
         session.destroy()
         return
@@ -426,6 +427,7 @@ function session.destroy()
     destroyHistoryPicker()
     if tooltip then tooltip:destroy(); tooltip = nil end
     windows.destroy(window, view)
+    window = nil
     root, view = nil, nil
     historyDay, exportText = nil, nil
 end
