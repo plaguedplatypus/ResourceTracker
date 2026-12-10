@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+Unsubmitted version 1.2.1 - Fixing the bugs as I find them.
+
 ## 1.2.0
 
 ### Changes

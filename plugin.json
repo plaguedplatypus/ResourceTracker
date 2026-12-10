@@ -1,6 +1,6 @@
 {
   "name": "Resource Tracker",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "contactEmailAddress": "RSPluginPlatypus@gmail.com",
   "hasRibbonIcon": true,
   "requiredPermissions": ["chatAccess"],
