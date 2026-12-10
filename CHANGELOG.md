@@ -4,15 +4,21 @@
 
 ### Changes
 
-- Open the full tracker from its Plugin Hub tab. The standalone tracker panel and Modern docking are retired. In Settings, turn on **Show recent items overlay** to see your latest gains while the Hub is closed.
+- Open the full tracker from its Plugin Hub tab. The standalone tracker panel and Modern docking are retired. In Settings, turn on **Show recent items overlay** to see your latest gains while the Hub is closed. The Shift+drag instruction is directly below the toggle.
 - Resource Tracker no longer requires PrettyUI. The Plugin Hub tracker, Settings, and Session History use RuneScape UI components.
-- The tracker has larger tabs with icons aligned near the bottom. RuneScape bank tab artwork highlights the selected skill.
-- The tracker, Settings, and Session History use RuneScape artwork for the scrollbar thumb, track, and arrows. The thumb keeps a fixed size as the list grows.
+- Documented what each Lua function does, including the callbacks that handle game events and UI input.
+- Reorganized the plugin’s source so resource counting, saved profiles, session reports, and interface code can be maintained independently. Existing profiles and settings carry over automatically.
+- Settings and hover tooltips have a beveled border. The Settings and Session History title bars use matching bronze trim.
+- The tracker has larger tabs with less space above them, whether the Plugin Hub ribbon is visible or hidden. Skill icons sit near the bottom of their tabs. RuneScape bank tab artwork highlights the selected skill. Session History opens from the separate Notepad icon.
+- The tracker, Settings, and Session History use RuneScape artwork for the scrollbar thumb, track, and arrows. The thumb scales with the visible portion of the list, and only its middle section stretches.
 - The expanded row uses built-in RuneScape icons for **Edit count**, **Set goal**, **Clear goal**, **Reset**, and **Remove**. Press **Enter** in the count or goal field to apply the value.
 - Session History opens on parchment with a title bar and close button. Drag the title bar to move it and the bottom-right grip to resize it. The **This session** and **Daily history** buttons sit inside the parchment edges. CSV export is available from either report.
 
 ### Fixes
 
+- Fixed **All groups** failing to restore the unfiltered list after picking a group such as **Bird's Nests**. Each skill tab remembers its own group filter for the current character.
+- The group picker expands to show every option when there’s room below it in the Plugin Hub. A scrollbar appears when the list needs more space.
+- The **Backdrop opacity** scale uses light text for contrast against the Settings background.
 - Fixed clicks reaching the game or tracker rows underneath popups while choosing options or dragging a window.
 - Fixed item and tab tooltips staying visible after the pointer left.
 - Fixed **Edit count** collapsing an expanded resource row. The icon opens or closes the count field while keeping the row expanded.

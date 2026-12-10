@@ -1,14 +1,14 @@
-local inventoryTracker = require("Core/inventoryTracker")
-local chatTracker = require("Core/chatTracker")
-local decisions = require("Core/counting")
-local trackerState = require("ui/trackerState")
-local panel = require("ui/trackerPanel")
-local dragCapture = require("ui/dragCapture")
-local compactTooltip = require("ui/compactTooltip")
-local settingsPanel = require("ui/settingsPanel")
-local session = require("ui/session")
-local ports = require("ui/ports")
-local overlay = require("ui/recentOverlay")
+local inventoryTracker = require("src/tracking/inventoryTracker")
+local chatTracker = require("src/tracking/chatTracker")
+local decisions = require("src/tracking/counting")
+local trackerState = require("src/tracking/trackerState")
+local panel = require("src/ui/panels/trackerPanel")
+local dragCapture = require("src/ui/components/dragCapture")
+local compactTooltip = require("src/ui/components/compactTooltip")
+local settingsPanel = require("src/ui/panels/settingsPanel")
+local session = require("src/ui/panels/sessionPanel")
+local portsTracker = require("src/ports/portsTracker")
+local overlay = require("src/ui/overlays/recentOverlay")
 local inGame = Player.IsAvailable()
 
 -- A granted ID can arrive after login. Wait for it so a renamed character
@@ -25,6 +25,7 @@ local function openData()
     trackerState.open(id, player.displayName)
 end
 
+-- Tear down mounted views when leaving the world or disabling the plugin.
 local function releaseUi()
     panel.destroy()
     settingsPanel.destroy()
@@ -85,6 +86,7 @@ Event.GameStateChanged.Subscribe("resourceTrackerGameStateChanged", function(eve
     session.refresh()
     overlay.refresh()
 end)
+-- Mount the tracker only when the client supplies a Hub page in game.
 Event.ContentLayerReady.Subscribe("resourceTrackerContentLayerReady", function(event)
     if inGame then panel.onHubReady(event) end
 end)
@@ -98,7 +100,7 @@ Event.Logic.Subscribe("resourceTrackerUiLogic", function()
     local changed = panel.flushActions()
     uiTicks = uiTicks + 1
     if not trackerState.isReady() and uiTicks % 20 == 0 then openData() end
-    if uiTicks % 20 == 0 then ports.poll() end
+    if uiTicks % 20 == 0 then portsTracker.poll() end
     if changed or uiTicks % 20 == 0 then
         panel.refresh()
         settingsPanel.refresh()
