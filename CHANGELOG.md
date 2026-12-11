@@ -2,7 +2,9 @@
 
 ## 1.2.2
 
+### Changes
 
+- Changed background sprites for the modal windows.
 
 ## 1.2.1
 
