@@ -13,23 +13,6 @@ function windows.isAttached(window)
     return window and window.isAttached()
 end
 
--- Keep the Settings texture tiled at its original scale inside the frame.
-local function drawSettingsBackdrop(frame, inset)
-    local fill = ui.Rectangle.new(frame)
-    fill:SetPos(inset, inset)
-    fill:SetSize(-2 * inset, -2 * inset, 1, 1)
-    fill.fill = true
-    fill.rgba = 0x241C14FF
-    fill.clickthrough = true
-
-    local texture = ui.Sprite.new(frame)
-    texture:SetPos(inset, inset)
-    texture:SetSize(-2 * inset, -2 * inset, 1, 1)
-    texture.spriteID = id.Sprite.BACKGROUND_TEXTURE
-    texture.isTiling = true
-    texture.clickthrough = true
-end
-
 -- Fit the full parchment between the title artwork and the bottom rim.
 local function drawParchment(frame, inset, titleHeight)
     local parchment = ui.Sprite.new(frame)
@@ -54,7 +37,7 @@ function windows.open(window, options, onClose)
         y = host.height // 2 + options.y,
         width = options.width, height = options.height,
         resizable = options.resizable, minWidth = options.minWidth, minHeight = options.minHeight,
-        drawBackdrop = options.parchment and drawParchment or drawSettingsBackdrop,
+        drawBackdrop = options.parchment and drawParchment or nil,
         onClose = onClose
     })
     if not window then return nil end

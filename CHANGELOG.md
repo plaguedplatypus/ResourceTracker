@@ -1,13 +1,15 @@
 # Changelog
 
-## 1.2.1
+## 1.2.2
 
-Unsubmitted version 1.2.1 - Fixing the bugs as I find them.
+
+
+## 1.2.1
 
 ### Changes
 
-- Settings and Session History use RuneScape’s stone modal frame. Settings keeps its tiled background, and Session History displays the full parchment below the title bar and keeps its corner resize grip. The report tabs sit lower to clear the parchment’s top edge.
-- Resource Tracker and Brother Where Art Thou now share a scroll view that can render long lists a page at a time and leave room for a window resize grip.
+- Settings and Session History use RuneScape’s stone modal frame.
+- Session History displays the full parchment below the title bar and keeps its corner resize grip.
 
 ### Additions
 

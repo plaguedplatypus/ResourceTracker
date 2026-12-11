@@ -15,6 +15,7 @@ modal.resizeGripSize = resizeGripSize
 
 local borderStyles = {
     legacy = {
+        backgroundSprite = "RS3_MODAL_WINDOW_CONTENT_TILE",
         topLeft = "RS3_MODAL_WINDOW_1_TITLE_CORNER",
         top = "RS3_MODAL_WINDOW_1_TOP_TILE",
         topRight = "RS3_MODAL_WINDOW_1_BASIC_CORNER",
@@ -24,8 +25,8 @@ local borderStyles = {
     },
     stone = {
         borderTint = 0xFFBE87FF,
-        backgroundFill = 0x141A20FF,
-        backgroundTint = 0x798B9AFF,
+        backgroundSprite = "BACKGROUND_TEXTURE",
+        backgroundFill = 0x241C14FF,
         closeIconTop = 3,
         closeIconRight = 4,
         -- Native dimensions from the sprite assets. Keep the viewport's
@@ -62,8 +63,8 @@ local function addBackdrop(frame, style)
     local texture = ui.Sprite.new(frame)
     texture:SetPos(inset, inset)
     texture:SetSize(-2 * inset, -2 * inset, 1, 1)
-    texture.spriteID = id.Sprite.RS3_MODAL_WINDOW_CONTENT_TILE
-    texture.rgba = style.backgroundTint or 0xFFFFFFFF
+    texture.spriteID = id.Sprite[style.backgroundSprite]
+    texture.rgba = 0xFFFFFFFF
     texture.isTiling = true
     texture.clickthrough = true
 end
