@@ -43,7 +43,7 @@ function trackerState.open(id, displayName)
         return
     end
     if ready then
-        sessionStats.close(data.session)
+        sessionStats.close(data.session, sessionClock.elapsed())
         persistence.save(data, accountId)
     end
     local loaded = persistence.load(account)
@@ -63,9 +63,6 @@ function trackerState.open(id, displayName)
     -- temporary data into the dated entry now.
     local day = sessionClock.currentDay()
     local movedToday = day ~= "Today" and sessionStats.moveDay(data.session, "Today", day)
-    -- A saved open session belongs to the previous login. The first tracked
-    -- gain after this login establishes the new session's start time.
-    sessionStats.close(data.session)
     generation = generation + 1
     local changed = next(waitingSettings) ~= nil or movedToday
     waitingSettings = {}
@@ -90,7 +87,7 @@ function trackerState.unload()
     if ready then
         -- Persist completed daily totals without carrying this login's session
         -- into the next game-state transition.
-        sessionStats.close(data.session)
+        sessionStats.close(data.session, sessionClock.elapsed())
         persistence.save(data, accountId)
     end
     accountId, ready, trackedId, linkedName, waitingSettings = nil, false, nil, nil, {}
@@ -118,7 +115,6 @@ function trackerState.restoreProfile(account, target)
     if not ready or accountId ~= target or account == accountId
         or not persistence.exists(account) then return false end
     local loaded = persistence.load(account)
-    sessionStats.close(loaded.session)
     if not persistence.save(loaded, accountId) then return false end
     data = loaded
     portsObserved = {}
@@ -356,7 +352,7 @@ end
 -- another report, while daily history and the main tracker keep their totals.
 function trackerState.newSession()
     if not ready then return end
-    if sessionStats.reset(data.session, sessionClock.elapsed()) then
+    if sessionStats.close(data.session, sessionClock.elapsed()) then
         sessionRevision = sessionRevision + 1
         -- Reset settles the open interval into the day before clearing it.
         sessionHistoryRevision = sessionHistoryRevision + 1

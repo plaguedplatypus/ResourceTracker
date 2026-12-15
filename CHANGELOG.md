@@ -14,6 +14,7 @@
 
 ### Fixes
 
+- Daily History now keeps active gathering time from the final tracked gain through logout or plugin shutdown, up to the one-minute idle limit.
 - Daily History keeps valid totals and resource counts when individual saved entries are unreadable.
 
 ## 1.2.1

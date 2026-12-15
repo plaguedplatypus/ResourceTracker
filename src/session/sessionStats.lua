@@ -43,8 +43,9 @@ local function settle(data, timestamp)
     if not current then return end
     local seconds = activeSince(current, timestamp)
     current.activeSeconds = current.activeSeconds + seconds
-    local entry = day(data, current.day)
-    entry.activeSeconds = entry.activeSeconds + seconds
+    -- Daily history may have been cleared while the session was still active.
+    local entry = data.days[current.day]
+    if entry then entry.activeSeconds = entry.activeSeconds + seconds end
 end
 
 -- Start at the first tracked gain so idle time after login is excluded.
@@ -177,14 +178,8 @@ function stats.moveDay(data, from, to)
     return true
 end
 
--- Logout ends the session. Daily history is retained separately.
-function stats.close(data)
-    data.current = nil
-end
-
--- Finish the current active interval before starting a fresh report. Daily
--- history keeps its gains and time across manual session boundaries.
-function stats.reset(data, timestamp)
+-- Finish the live session at the elapsed time in seconds and report whether it closed.
+function stats.close(data, timestamp)
     if not data.current then return false end
     if data.current.lastGainAt then settle(data, timestamp) end
     data.current = nil
