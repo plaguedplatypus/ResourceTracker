@@ -12,6 +12,11 @@
 
 - Changed background sprites for the modal windows.
 
+### Additions
+
+- Shared modals support titleless legacy and stone frames and an optional close button.
+- The shared modal lets callers mount an input layer behind a child dialog and bring its parent forward when the dialog is raised.
+
 ### Fixes
 
 - **Hide Plugin Hub ribbon** reclaims space from the top, left, or right edge where the ribbon is placed.
