@@ -292,7 +292,7 @@ end
 
 -- Rebuild when the Hub page changes size or a setting affects the layout.
 -- Ordinary count changes redraw only the rows in panel.refresh.
-local function build()
+local function build(scrollY)
     local width, height = hubPage.width, hubPage.height
     if width <= 4 or height <= 0 then return end
     destroyUi()
@@ -340,7 +340,7 @@ local function build()
     end
     local tabWidth, tabHeight, arrowWidth = 28, 30, 14
     local sessionX = 1
-    -- Leave a gap under the ribbon when it occupies the top of the Hub.
+    -- Keep the usual top inset while the native ribbon is shown.
     local tabY = settings.hidePluginHubRibbon == true and 0 or 3
     -- The paging arrows and Session shortcut sit above the skill icon baseline.
     local shortcutBottom = tabHeight - 5
@@ -537,6 +537,7 @@ local function build()
         scrollStep = 24, isBlocked = function() return groupPicker and groupPicker:isOpen() end
     }, captureLayer, captureAttached)
     drawRows(settings)
+    if scrollY then list:SetScrollPosition(scrollY) end
     shownWidth, shownHeight = width, height
     shownLayout, shownRevision = trackerRows.layoutSignature(settings), state.getRevision()
     shownGeneration = state.getGeneration()
@@ -609,7 +610,12 @@ function panel.refresh()
         return
     end
     if not captureAttached() or hubPage.width ~= shownWidth or hubPage.height ~= shownHeight then
-        build()
+        -- Ribbon moves can resize the Hub without changing the current list.
+        local scrollY
+        if trackerRows.layoutSignature(state.getSettings()) == shownLayout then
+            scrollY = list.scrollY
+        end
+        build(scrollY)
         return
     end
     local revision = state.getRevision()

@@ -16,7 +16,7 @@ Only supported gains are counted on the ordinary resource tabs. They start recor
 
 Open Resource Tracker from its tab in the game's Plugin Hub. Open Settings with the Tools icon in the bottom-right corner.
 
-In Settings, **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. The ribbon returns when you leave the page. Under **Display**, turn on **Show items overlay** to see tracker items anywhere in-game.
+In Settings, **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. On clients with ribbon placement options, it works with **Top**, **Left**, and **Right**. The ribbon returns when you leave the page. Under **Display**, turn on **Show items overlay** to see tracker items anywhere in-game.
 
 Gather a supported resource to add a row with its name, icon, and count. If the game does not provide an item icon, the tracker shows the related skill icon.
 

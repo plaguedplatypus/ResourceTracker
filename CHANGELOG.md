@@ -14,6 +14,8 @@
 
 ### Fixes
 
+- **Hide Plugin Hub ribbon** reclaims space from the top, left, or right edge where the ribbon is placed.
+- The tracker keeps your place in the resource list when moving the ribbon resizes the panel.
 - Daily History now keeps active gathering time from the final tracked gain through logout or plugin shutdown, up to the one-minute idle limit.
 - Daily History keeps valid totals and resource counts when individual saved entries are unreadable.
 
