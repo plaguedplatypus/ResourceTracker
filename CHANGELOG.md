@@ -11,6 +11,7 @@
 ### Changes
 
 - Changed background sprites for the modal windows.
+- The Settings cog in the Plugin Hub footer now uses RuneScape’s button frame.
 
 ### Additions
 

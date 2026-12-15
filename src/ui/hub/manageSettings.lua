@@ -36,6 +36,15 @@ function manageSettings.sync(queue, active, openSettings)
     owner:SetPos(-28, 0, 1, 0)
     owner:SetSize(24, 24)
 
+    local backgroundSprite = id.Sprite.BUTTON_30PX_ON
+    if backgroundSprite then
+        -- Draw the frame behind the cog so clicks and tooltips still target the cog.
+        local background = ui.Sprite.new(owner)
+        background:SetSize(0, 0, 1, 1)
+        background.spriteID = backgroundSprite
+        background.clickthrough = true
+    end
+
     local button = ui.Sprite.new(owner)
     button:SetSize(24, 24)
     button.spriteID = id.Sprite.RS3_ICON_GROUPING_SYSTEM_RANK_1
