@@ -1,3 +1,4 @@
+-- Registers client events and coordinates tracking, saved profiles, and view lifecycles.
 local inventoryTracker = require("src/tracking/inventoryTracker")
 local chatTracker = require("src/tracking/chatTracker")
 local decisions = require("src/tracking/counting")

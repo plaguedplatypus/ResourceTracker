@@ -1,3 +1,4 @@
+-- Converts supported game messages into resource observations for packet reconciliation.
 local catalog = require("src/catalog/resourceCatalog")
 
 local chatParser = {}

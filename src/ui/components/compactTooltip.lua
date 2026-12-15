@@ -81,10 +81,12 @@ local function place(self, target, width, height, options)
     hoverExpires[self] = logicTick + hoverGraceTicks
 end
 
+-- Show tooltips only while the layer is attached and the target is visible.
 local function canShow(self, target)
     return self.layer and self.isAttached() and target.visibleGlobal
 end
 
+-- Measure and position a text tooltip, reusing its size until the content or width limit changes.
 local function showText(self, target, text, options)
     if not canShow(self, target) then return end
     local maxWidth = options.maxWidth
@@ -111,6 +113,7 @@ local function showText(self, target, text, options)
     place(self, target, self.width, self.height, options)
 end
 
+-- Show text immediately with an optional horizontal offset and anchor width.
 function compactTooltip:show(target, text, offsetX, anchorWidth)
     showText(self, target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
 end
@@ -124,18 +127,19 @@ local function bindHover(self, target, show)
     end)
 end
 
+-- Show text on hover with an optional horizontal offset and anchor width.
 function compactTooltip:bind(target, text, offsetX, anchorWidth)
     self:bindText(target, text, { offsetX = offsetX, anchorWidth = anchorWidth })
 end
 
--- Options may specify an anchor, maximum width, gap, and text alignment.
+-- Bind text to hover with optional anchor, maximum width, gap, and alignment.
 function compactTooltip:bindText(target, text, options)
     bindHover(self, target, function()
         showText(self, target, text, options)
     end)
 end
 
--- build(layer) creates click-through children and returns an updater for value.
+-- Bind custom content to hover. build(layer) creates click-through children and returns an updater for value.
 -- The options provide the tooltip size and optional anchor and placement.
 function compactTooltip:bindContent(target, options, build, value)
     bindHover(self, target, function()

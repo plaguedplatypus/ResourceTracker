@@ -1,3 +1,4 @@
+-- Presents display settings, skill controls, and saved profile actions.
 local catalog = require("src/catalog/resourceCatalog")
 local decisions = require("src/tracking/counting")
 local persistence = require("src/storage/persistence")

@@ -1,3 +1,4 @@
+-- Displays recent or pinned resources in a movable in-game overlay.
 local catalog = require("src/catalog/resourceCatalog")
 local persistence = require("src/storage/persistence")
 local resourceRow = require("src/ui/resourceRow")

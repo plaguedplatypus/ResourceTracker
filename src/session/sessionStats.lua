@@ -1,3 +1,4 @@
+-- Accumulates gathering time and counts for the active session and daily history.
 local catalog = require("src/catalog/resourceCatalog")
 
 local stats = {}

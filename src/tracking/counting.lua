@@ -1,3 +1,4 @@
+-- Reconciles inventory and chat observations from each server packet before recording gains.
 local catalog = require("src/catalog/resourceCatalog")
 local trackerState = require("src/tracking/trackerState")
 

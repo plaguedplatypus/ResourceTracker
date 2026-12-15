@@ -1,3 +1,4 @@
+-- Indexes skill catalogs by name and item ID for tracking, icons, and filters.
 local materials = require("src/catalog/archaeology/materials")
 local artefacts = require("src/catalog/archaeology/artefacts")
 local finds = require("src/catalog/archaeology/finds")

@@ -1,3 +1,4 @@
+-- Presents session and daily reports with timing, history navigation, and CSV export.
 local countText = require("src/ui/countText")
 local state = require("src/tracking/trackerState")
 local stats = require("src/session/sessionStats")

@@ -2,10 +2,6 @@
 
 Resource Tracker records supported resources as you gather them, so you can see your totals without counting every drop. Open its Plugin Hub page to follow a collection goal, browse resources by skill, or check how much you gathered during a session and each day.
 
-
-## Known Issues
-- Currently waiting for live release for any known issues.
-
 ## What it tracks
 
 The plugin detects supported gains from your inventory and relevant game messages. It covers Mining, Woodcutting, Fishing, Archaeology, Farming, Divination, Hunter, and Invention resources, along with supported porter deliveries, Invention components, Seren spirit gifts, Player Owned Ports.
@@ -35,15 +31,15 @@ Invention material rows also show **Owned** beneath their controls. This is the 
 
 ## Player Owned Ports
 
--Choose the **anchor tab** for Player Owned Ports. Use its group picker to show **All groups**, **Ports Resources**, **Trade Goods**, or **Ship Rewards**. 
+- Choose the **anchor tab** for Player Owned Ports. Use its group picker to show **All groups**, **Ports Resources**, **Trade Goods**, or **Ship Rewards**.
 
--The tracker reads your stock while you are inside your port. You can close the game's Ports Resources panel. The first read of each visit refreshes **Owned**, and later increases count as gains. Select a stock row to see its last observed **Owned** amount.
+- The tracker reads your stock while you are inside your port. You can close the game's Ports Resources panel. The first read of each visit refreshes **Owned**, and later increases count as gains. Select a stock row to see its last observed **Owned** amount.
 
--The owned amount shows **(MAX)** when it reaches that resource's cap. 200k for Chimes and 999k for the other resources. Trade Goods **(MAX)** at 250. Spending a resource updates the owned amount without reducing the amount tracked as gained by Resource Tracker.
+- The owned amount shows **(MAX)** when it reaches that resource's cap. 200k for Chimes and 999k for the other resources. Trade Goods **(MAX)** at 250. Spending a resource updates the owned amount without reducing the amount tracked as gained by Resource Tracker.
 
 - All Ports rows have a **Goal** field. Press **Enter** in the field or select the **Set goal** icon below the field to set the goal. Select **Clear goal** to clear it or select **Reset gains** twice to reset that row's tracked gains. Goal progress uses tracked gains.
 
--Use **Reset gains** beside Player Owned Ports in Settings to clear all observed Ports gains while keeping the latest stock amounts and saved goals.
+- Use **Reset gains** beside Player Owned Ports in Settings to clear all observed Ports gains while keeping the latest stock amounts and saved goals.
 
 <img src="https://image.modcdn.io/members/20c3/63901461/profile/2026-11-0802_38_03-runescape.png" alt="Resource Tracker panel" width="358" height="414">
 

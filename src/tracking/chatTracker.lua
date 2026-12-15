@@ -1,3 +1,4 @@
+-- Filters incoming chat for gathering observations and anchors the session clock.
 local parser = require("src/tracking/chatParser")
 local decisions = require("src/tracking/counting")
 local trackerState = require("src/tracking/trackerState")

@@ -1,3 +1,4 @@
+-- Resolves character profiles and validates their saved data at the database boundary.
 local catalog = require("src/catalog/resourceCatalog")
 
 local persistence = {}

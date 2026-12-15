@@ -1,3 +1,4 @@
+-- Tracks container snapshots and sends signed inventory deltas for packet reconciliation.
 local decisions = require("src/tracking/counting")
 
 local inventoryTracker = {}
