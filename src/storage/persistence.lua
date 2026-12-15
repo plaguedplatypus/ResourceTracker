@@ -133,6 +133,34 @@ local function nonNegativeInteger(value)
     return type(value) == "number" and value >= 0 and value % 1 == 0
 end
 
+-- Load each day's totals independently. A saved open session belongs to an earlier login.
+local function loadSessionDays(savedSession, days)
+    if type(savedSession) ~= "table" or type(savedSession.days) ~= "table" then return end
+    for dayKey, savedDay in pairs(savedSession.days) do
+        if type(dayKey) == "string" and (dayKey == "Today" or dayKey:match("^%d%d%d%d%-%d%d%-%d%d$"))
+            and type(savedDay) == "table" then
+            local seconds = savedDay.activeSeconds
+            -- Reports format whole seconds as an integer, but the clock records fractions.
+            local hasValidTime = type(seconds) == "number" and seconds >= 0
+                and math.tointeger(math.floor(seconds)) ~= nil
+            local hasItemTable = type(savedDay.items) == "table"
+            if hasValidTime or hasItemTable then
+                local items = {}
+                if hasItemTable then
+                    for itemKey, item in pairs(savedDay.items) do
+                        if type(itemKey) == "string" and type(item) == "table"
+                            and type(item.name) == "string" and type(item.skill) == "string"
+                            and nonNegativeInteger(item.count) then
+                            items[itemKey] = { name = item.name, skill = item.skill, count = item.count }
+                        end
+                    end
+                end
+                days[dayKey] = { activeSeconds = hasValidTime and seconds or 0, items = items }
+            end
+        end
+    end
+end
+
 -- Older profiles stored one group for the active skill. Keep it when loading them.
 local function loadSkillGroups(settings, category, groupsBySkill)
     local savedGroups = settings.groupsBySkill
@@ -205,11 +233,7 @@ function persistence.load(accountId)
             end
         end
     end
-    if type(saved.session) == "table" then
-        -- Session history is tracker-owned structured data. 
-        -- It is retained as recorded so its item lists and active-time totals remain together.
-        data.session = saved.session
-    end
+    loadSessionDays(saved.session, data.session.days)
 
     if type(saved.items) == "table" then
         -- Item records are checked field by field because they are displayed

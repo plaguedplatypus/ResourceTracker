@@ -12,6 +12,10 @@
 
 - Changed background sprites for the modal windows.
 
+### Fixes
+
+- Daily History keeps valid totals and resource counts when individual saved entries are unreadable.
+
 ## 1.2.1
 
 ### Changes
