@@ -1,6 +1,6 @@
 -- Resolves the tracker tabs and projects saved resource data into sorted display rows.
 local catalog = require("src/catalog/resourceCatalog")
-local resourceRow = require("src/ui/components/resourceRow")
+local resourceRow = require("src/ui/resourceRow")
 
 local trackerRows = {}
 local categories = catalog.getCategories()

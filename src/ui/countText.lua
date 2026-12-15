@@ -1,4 +1,4 @@
--- Formats whole resource quantities for tracker rows, Ports, and session reports.
+-- Formats whole quantities for resource counts, Ports stock, and session reports.
 local countText = {}
 
 -- Round to a whole quantity without grouping separators.

@@ -1,10 +1,10 @@
 -- Presents Ports stock, gains, goals, and ship rewards in the tracker.
-local countText = require("src/ui/components/countText")
+local countText = require("src/ui/countText")
 local catalog = require("src/catalog/resourceCatalog")
 local state = require("src/tracking/trackerState")
 local groups = require("src/ports/portGroups")
 local itemEditor = require("src/ui/panels/itemEditor")
-local resourceRow = require("src/ui/components/resourceRow")
+local resourceRow = require("src/ui/resourceRow")
 
 local ports = {}
 -- Ports uses its own cargo sprites rather than backpack object icons.

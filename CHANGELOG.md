@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Moved Resource Tracker’s resource rows, count formatting, and panel window setup outside the shared UI component library so the library can be reused independently.
+
 ## 1.2.2
 
 ### Changes

@@ -1,4 +1,4 @@
--- Adapts the shared modal to Resource Tracker's Settings and Session History views.
+-- Mounts Settings and Session History in shared modals and coordinates their content lifecycle.
 local modal = require("src/ui/components/modal")
 
 local windows = {}

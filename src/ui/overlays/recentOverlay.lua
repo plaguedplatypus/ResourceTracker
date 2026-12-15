@@ -1,6 +1,6 @@
 local catalog = require("src/catalog/resourceCatalog")
 local persistence = require("src/storage/persistence")
-local resourceRow = require("src/ui/components/resourceRow")
+local resourceRow = require("src/ui/resourceRow")
 local state = require("src/tracking/trackerState")
 
 local overlay = {}

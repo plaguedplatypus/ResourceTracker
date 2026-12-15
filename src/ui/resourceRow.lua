@@ -1,5 +1,5 @@
--- Draws tracker and overlay rows, with goal layout shared by the Ports tab.
-local countText = require("src/ui/components/countText")
+-- Draws Resource Tracker rows for the Hub and items overlay, and goal displays for Ports.
+local countText = require("src/ui/countText")
 local catalog = require("src/catalog/resourceCatalog")
 
 local resourceRow = {}
