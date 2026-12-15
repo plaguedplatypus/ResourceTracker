@@ -124,4 +124,4 @@ if inGame then
     overlay.refresh()
 end
 
-log("Resource Tracker v1.2.1 enabled.")
+log("Resource Tracker v1.2.2 enabled.")
