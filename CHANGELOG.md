@@ -4,19 +4,12 @@
 
 ### Changes
 
-- Moved Resource Tracker’s resource rows, count formatting, and panel window setup outside the shared UI component library so the library can be reused independently.
-- Aligned the shared windows, tooltips, controls, and scrolling with the other plugins while retaining tracker layouts and input field styling.
-- Count, goal, and CSV export fields now use RSUI's standard input style by default.
-- Tracked items use RuneScape’s object config names so the catalog can follow numeric ID changes when those names stay the same.
+- Count, goal, and CSV export fields now use standard input style by default.
+- Tracked items use RuneScape’s object config names so the catalog can follow potential numeric ID changes.
 - Changed background sprites for the modal windows.
-- The Settings cog in the Plugin Hub footer now uses RuneScape’s button frame.
+- The Settings cog in the Plugin Hub footer now has a button frame.
 - Removed the log message printed when Resource Tracker starts.
 - Overlay controls now have their own **Overlay** section below **Display** in Settings.
-
-### Additions
-
-- Shared modals support titleless legacy and stone frames and an optional close button.
-- The shared modal lets callers mount an input layer behind a child dialog and bring its parent forward when the dialog is raised.
 
 ### Fixes
 
