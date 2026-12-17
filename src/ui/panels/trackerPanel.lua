@@ -12,7 +12,7 @@ local ports = require("src/ui/panels/portsPanel")
 local itemEditor = require("src/ui/panels/itemEditor")
 local resourceRow = require("src/ui/resourceRow")
 local compactTooltip = require("src/ui/components/compactTooltip")
-local controls = require("src/ui/components/controls")
+local buttonToggles = require("src/ui/components/controls/buttonToggles")
 local picker = require("src/ui/components/picker")
 local scrollView = require("src/ui/components/scrollView")
 
@@ -490,7 +490,7 @@ local function build(scrollY)
     local sort = settings.sort or "recent"
     if hasVisibleTabs and current ~= "ports" then
         -- Ports follows the game's fixed resource order, so it has no sort button.
-        controls.button(root, sortLabels[sort], function()
+        buttonToggles.button(root, sortLabels[sort], function()
             -- Advance to the next sort mode while this Hub page remains current.
             panel.queue(function()
                 if root ~= contextRoot or not hasUi() then return end

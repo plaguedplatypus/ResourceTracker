@@ -10,6 +10,7 @@
 - The Settings cog in the Plugin Hub footer now has a button frame.
 - Removed the log message printed when Resource Tracker starts.
 - Overlay controls now have their own **Overlay** section below **Display** in Settings.
+- Resource Tracker bundles the shared buttons and text fields it uses, reducing the shared UI code included with the plugin.
 
 ### Fixes
 

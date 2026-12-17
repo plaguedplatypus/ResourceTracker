@@ -5,7 +5,7 @@ local persistence = require("src/storage/persistence")
 local state = require("src/tracking/trackerState")
 local windows = require("src/ui/panels/panelWindow")
 local scrollView = require("src/ui/components/scrollView")
-local controls = require("src/ui/components/controls")
+local buttonToggles = require("src/ui/components/controls/buttonToggles")
 local picker = require("src/ui/components/picker")
 local compactTooltip = require("src/ui/components/compactTooltip")
 
@@ -52,7 +52,7 @@ local function note(owner, content, x, y, width)
     value:SetPos(x, y)
     value:SetSize(width, 18)
     value.content = content
-    value.font = controls.labelFont
+    value.font = buttonToggles.labelFont
     value.colour = Vector4.new(0.85, 0.78, 0.67, 1)
     value.alignVertical = ui.AlignMode.CENTRE
     value.maxLines = 1
@@ -152,7 +152,7 @@ local function build()
     divider.clickthrough = true
 
     title(view.content, "VISIBLE TABS", leftX, 4, columnWidth)
-    controls.checks(view.content, choices, {
+    buttonToggles.checks(view.content, choices, {
         x = leftX, y = controlsY, width = choiceWidth,
         -- Hiding the active skill selects All while keeping saved group filters.
         onChange = function(skill, selected)
@@ -177,7 +177,7 @@ local function build()
     })
     for index, choice in ipairs(choices) do
         local skill = choice.value
-        controls.button(view.content,
+        buttonToggles.button(view.content,
             armedSkill == skill and "Confirm"
                 -- Use the first press to arm this skill's action and the next press to confirm it.
                 or (skill == "ports" and "Reset gains" or "Clear"), function()
@@ -208,13 +208,13 @@ local function build()
     end
 
     title(view.content, "DISPLAY", rightX, 4, columnWidth)
-    controls.checks(view.content, displayChoices, {
+    buttonToggles.checks(view.content, displayChoices, {
         x = rightX, y = controlsY, width = columnWidth,
         onChange = changeDisplay
     })
 
     title(view.content, "OVERLAY", rightX, overlayTitleY, columnWidth)
-    controls.checks(view.content, {
+    buttonToggles.checks(view.content, {
         { text = "Show items overlay", value = "showOverlay", selected = settings.showOverlay == true }
     }, { x = rightX, y = overlayControlsY, width = columnWidth, onChange = changeDisplay })
     local hintInset = 22
@@ -234,13 +234,13 @@ local function build()
     end
     note(view.content, "Overlay rows", rightX, rowsY + 1, 96)
     -- Decrease the visible overlay row limit.
-    controls.button(view.content, "-", function() adjustRows(-1) end,
+    buttonToggles.button(view.content, "-", function() adjustRows(-1) end,
         { x = rightX + 97, y = rowsY, width = 28, height = 20,
             disabled = rows == rowLimits.min })
     local rowCount = note(view.content, tostring(rows), rightX + 127, rowsY + 1, 26)
     rowCount.alignHorizontal = ui.AlignMode.CENTRE
     -- Increase the visible overlay row limit.
-    controls.button(view.content, "+", function() adjustRows(1) end,
+    buttonToggles.button(view.content, "+", function() adjustRows(1) end,
         { x = rightX + 155, y = rowsY, width = 28, height = 20,
             disabled = rows == rowLimits.max })
 
@@ -261,7 +261,7 @@ local function build()
             armedSkill, profileAction, needsBuild = nil, nil, true
         end
     })
-    controls.checks(view.content, {
+    buttonToggles.checks(view.content, {
         { text = "Show overlay background", value = "showOverlayBackdrop",
             selected = settings.showOverlayBackdrop == true }
     }, { x = rightX, y = backdropY, width = columnWidth, onChange = changeDisplay })
@@ -279,7 +279,7 @@ local function build()
     opacitySlider:SetSize(columnWidth, sliderHeight)
     opacitySlider:Setup(opacityLimits.min, opacityLimits.max, opacity, 1, 1)
     opacitySlider.enabled = settings.showOverlayBackdrop == true
-    opacitySlider.labelsText.font = controls.labelFont
+    opacitySlider.labelsText.font = buttonToggles.labelFont
     opacitySlider.labelsText.colour = opacityValue.colour
     -- Update the percentage live and coalesce slider changes into one queued save.
     opacitySlider:Subscribe(ui.Hook.ONSELECTIONCHANGED, function(_, value)
@@ -300,7 +300,7 @@ local function build()
     titleWithInfo(view.content, "PLUGIN HUB", leftX, hubTitleY, columnWidth,
         "Turn on *Hide Plugin Hub ribbon* to give the tracker more room. "
         .. "The ribbon returns when you leave the tracker's page.")
-    controls.checks(view.content, hubChoices, {
+    buttonToggles.checks(view.content, hubChoices, {
         x = leftX, y = hubControlsY, width = view.contentWidth - leftX * 2,
         onChange = changeDisplay
     })
@@ -364,7 +364,7 @@ local function build()
         })
     else
         -- Keep the profile visible while loading or when there is no other choice.
-        local profileDisplay = controls.button(root, entries[1].text, nil, {
+        local profileDisplay = buttonToggles.button(root, entries[1].text, nil, {
             x = 8, y = pickerY, width = pickerWidth, height = 22,
             disabled = true, disabledColour = 0xD9C7ABFF
         })
@@ -376,7 +376,7 @@ local function build()
         local enabled = ready and (action == "delete" or not isCurrent)
         local confirming = profileAction == action
         -- Arm the requested action on the first press and verify confirmation on the second.
-        controls.button(root, confirming and confirmLabel or label, function()
+        buttonToggles.button(root, confirming and confirmLabel or label, function()
             if not enabled or selectedAccount ~= account then return end
             profileError = nil
             if confirming then
@@ -416,7 +416,7 @@ local function build()
     end
 
     note(root, "Delete every saved profile on this device.", 8, allY + 2, allX - actionGap - 8)
-    controls.button(root,
+    buttonToggles.button(root,
         -- Require a second press before deleting all saved profiles.
         confirmingAll and "Confirm Delete All" or "Delete All Data", function()
             if confirmingAll then

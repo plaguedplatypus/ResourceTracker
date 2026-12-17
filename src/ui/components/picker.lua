@@ -1,5 +1,5 @@
 -- Owns a scrollable picker whose rows pass their values directly to the parent panel.
-local controls = require("src/ui/components/controls")
+local buttonToggles = require("src/ui/components/controls/buttonToggles")
 local scrollView = require("src/ui/components/scrollView")
 
 local picker = {}
@@ -135,7 +135,7 @@ local function openMenu(self, parent, surface, queue, options)
         label:SetPos(5, 0)
         label:SetSize(-10, 0, 1, 1)
         label.content = entry.text
-        label.font = controls.labelFont
+        label.font = buttonToggles.labelFont
         label.rgba = 0xF5F5F5FF
         label.alignHorizontal = ui.AlignMode.TOPLEFT
         label.alignVertical = ui.AlignMode.CENTRE
@@ -167,7 +167,7 @@ function picker.new(parent, surface, queue, options)
     local isAttached = options.isAttached
     local self = setmetatable({ surface = surface, isAttached = isAttached }, picker)
     -- Toggle the list only while this picker still belongs to a visible panel.
-    local button = controls.button(parent, options.entries[options.selectedIndex].text, function()
+    local button = buttonToggles.button(parent, options.entries[options.selectedIndex].text, function()
         -- Mount or dismiss the menu after the native click callback finishes.
         queue(function()
             if self.destroyed or not isAttached() or not parent.visibleGlobal then return end

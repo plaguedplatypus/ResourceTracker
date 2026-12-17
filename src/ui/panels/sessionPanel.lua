@@ -5,7 +5,8 @@ local stats = require("src/session/sessionStats")
 local sessionCsv = require("src/session/sessionCsv")
 local windows = require("src/ui/panels/panelWindow")
 local scrollView = require("src/ui/components/scrollView")
-local controls = require("src/ui/components/controls")
+local buttonToggles = require("src/ui/components/controls/buttonToggles")
+local textFields = require("src/ui/components/controls/textFields")
 local picker = require("src/ui/components/picker")
 local compactTooltip = require("src/ui/components/compactTooltip")
 
@@ -68,7 +69,7 @@ local function addExportButton(owner, text, x, y, width, enabled, getReport)
     local buttonPage = page
     local generation = state.getGeneration()
     -- Defer CSV generation until the action queue runs.
-    controls.button(owner, text, function()
+    buttonToggles.button(owner, text, function()
         -- Ignore stale export requests and format the report as it exists at execution time.
         queue(function()
             if not window or not window.isOpen or root ~= buttonRoot or page ~= buttonPage
@@ -91,12 +92,12 @@ local function drawExport(y)
     local hint = label(view.content, "Ctrl+A, Ctrl+C to copy", 5, y,
         width - closeWidth - 32)
     -- Close the export field while leaving the report page open.
-    controls.button(view.content, "Close", function()
+    buttonToggles.button(view.content, "Close", function()
         exportText, rebuild = nil, true
     end, { x = width - closeWidth - 22, y = y,
         width = closeWidth, height = 20 })
     local fieldY = y + 23
-    local field = controls.input(view.content, {
+    local field = textFields.input(view.content, {
         x = 5, y = fieldY, width = width - 27, height = fieldHeight,
         maxLength = #exportText, text = exportText
     })
@@ -169,7 +170,7 @@ local function buildSession(report)
         "A session starts with the first tracked resource after login or after New session. "
         .. "<br><br>It ends at logout or when you start another session. <br>Daily history keeps all gains.")
     -- Leave room for the button's text and padding.
-    local buttonWidth = math.ceil(utils.CalcTextWidth(controls.labelFont, "Export Session")) + 45
+    local buttonWidth = math.ceil(utils.CalcTextWidth(buttonToggles.labelFont, "Export Session")) + 45
     -- Reserve room for the scrollbar and move the button below the heading at narrow widths.
     local buttonX = view.contentWidth - buttonWidth - 22
     local buttonY = y
@@ -177,7 +178,7 @@ local function buildSession(report)
         buttonY = y + 23
     end
     -- Queue the reset for Logic, where tracker state and PersistentDB are updated.
-    controls.button(view.content, "New session", function()
+    buttonToggles.button(view.content, "New session", function()
         -- Reset the current session and discard any open export text.
         queue(function()
             state.newSession()
@@ -237,12 +238,12 @@ local function buildHistory(surface, isAttached)
             end
         })
     else
-        controls.button(root, "No saved days", nil, {
+        buttonToggles.button(root, "No saved days", nil, {
             x = pickerX, y = pickerY, width = pickerWidth, height = pickerHeight
         })
     end
     -- Require a second click before clearing all saved daily summaries.
-    controls.button(root, historyClearArmed and "Confirm" or "Clear history", function()
+    buttonToggles.button(root, historyClearArmed and "Confirm" or "Clear history", function()
         if not hasHistory then return end
         if historyClearArmed then
             -- Persistent edits run during Logic, after this click callback.
@@ -306,7 +307,7 @@ local function build(sessionReport)
     }
     for index, entry in ipairs(pages) do
         -- Switching pages rebuilds the report in the same movable window.
-        controls.button(root, entry.text, function()
+        buttonToggles.button(root, entry.text, function()
             page = entry.id
             historyClearArmed = false
             exportText = nil

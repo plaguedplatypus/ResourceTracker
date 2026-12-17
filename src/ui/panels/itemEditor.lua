@@ -1,5 +1,6 @@
 -- Owns the shared expanded row layout, controls, and unsaved inputs.
-local controls = require("src/ui/components/controls")
+local buttonToggles = require("src/ui/components/controls/buttonToggles")
+local textFields = require("src/ui/components/controls/textFields")
 
 local itemEditor = { height = 47, ownedHeight = 24, countButtonWidth = 20 }
 local countFieldHeight = 24
@@ -114,7 +115,7 @@ local function drawControls(owner, y, width, context, options)
             end)
         end
         local setWidth = 42
-        local countField = controls.input(layer, {
+        local countField = textFields.input(layer, {
             x = 4, y = 3, width = width - setWidth - 12, height = 21,
             contentMargin = fieldMargin,
             text = countDraft, placeholder = "Count",
@@ -125,7 +126,7 @@ local function drawControls(owner, y, width, context, options)
         })
         rowControls[#rowControls + 1] = countField
         -- Submit the current field value using the same path as Enter.
-        rowControls[#rowControls + 1] = controls.button(layer, "Set", function()
+        rowControls[#rowControls + 1] = buttonToggles.button(layer, "Set", function()
             setCount(countField.content)
         end, {
             x = width - setWidth - 4, y = 3, width = setWidth, height = 21
@@ -143,7 +144,7 @@ local function drawControls(owner, y, width, context, options)
         end)
     end
 
-    local goalField = controls.input(layer, {
+    local goalField = textFields.input(layer, {
         x = 4, y = goalY + 3, width = width - 8, height = 21,
         contentMargin = fieldMargin,
         text = goalDraft, placeholder = "Goal",
