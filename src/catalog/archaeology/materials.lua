@@ -1,10 +1,10 @@
 -- Each material is listed once with every dig site where it appears.
 return {
     -- Kharid-et
-    ["Ancient vis"] = { id = 49506, sites = { "Kharid-et", "Senntisten" } },
-    ["Blood of Orcus"] = { id = 49508, sites = { "Kharid-et", "Senntisten" } },
+    ["Ancient vis"] = { id = id.Obj.ARCH_MATERIAL_ANCIENT_VIS, sites = { "Kharid-et", "Senntisten" } },
+    ["Blood of Orcus"] = { id = id.Obj.ARCH_MATERIAL_BLOOD_OF_ORCUS, sites = { "Kharid-et", "Senntisten" } },
     ["Goldrune"] = {
-        id = 49450,
+        id = id.Obj.ARCH_MATERIAL_GOLDRUNE,
         sites = {
             "Kharid-et",
             "Infernal Source",
@@ -16,9 +16,9 @@ return {
             "Orthen",
         }
     },
-    ["Imperial steel"] = { id = 49510, sites = { "Kharid-et", "Senntisten" } },
+    ["Imperial steel"] = { id = id.Obj.ARCH_MATERIAL_IMPERIAL_STEEL, sites = { "Kharid-et", "Senntisten" } },
     ["Samite silk"] = {
-        id = 49456,
+        id = id.Obj.ARCH_MATERIAL_SAMITE_SILK,
         sites = {
             "Kharid-et",
             "Infernal Source",
@@ -29,7 +29,7 @@ return {
         }
     },
     ["Third Age iron"] = {
-        id = 49460,
+        id = id.Obj.ARCH_MATERIAL_THIRD_AGE_IRON,
         sites = {
             "Kharid-et",
             "Infernal Source",
@@ -38,9 +38,9 @@ return {
             "Warforge",
         }
     },
-    ["Tyrian purple"] = { id = 49512, sites = { "Kharid-et", "Senntisten" } },
+    ["Tyrian purple"] = { id = id.Obj.ARCH_MATERIAL_TYRIAN_PURPLE, sites = { "Kharid-et", "Senntisten" } },
     ["Vellum"] = {
-        id = 49462,
+        id = id.Obj.ARCH_MATERIAL_VELLUM,
         sites = {
             "Kharid-et",
             "Infernal Source",
@@ -50,7 +50,7 @@ return {
         }
     },
     ["White oak"] = {
-        id = 49464,
+        id = id.Obj.ARCH_MATERIAL_WHITE_OAK,
         sites = {
             "Kharid-et",
             "Infernal Source",
@@ -61,16 +61,16 @@ return {
             "Moonrise",
         }
     },
-    ["Zarosian insignia"] = { id = 49514, sites = { "Kharid-et", "Senntisten" } },
+    ["Zarosian insignia"] = { id = id.Obj.ARCH_MATERIAL_ZAROSIAN_INSIGNIA, sites = { "Kharid-et", "Senntisten" } },
     -- Infernal Source
-    ["Animal furs"] = { id = 49446, sites = { "Infernal Source", "Stormguard", "Warforge" } },
-    ["Cadmium red"] = { id = 49496, sites = { "Infernal Source" } },
-    ["Chaotic brimstone"] = { id = 49498, sites = { "Infernal Source", "Daemonheim" } },
-    ["Demonhide"] = { id = 49500, sites = { "Infernal Source" } },
-    ["Eye of Dagon"] = { id = 49502, sites = { "Infernal Source", "Daemonheim" } },
-    ["Hellfire metal"] = { id = 49504, sites = { "Infernal Source" } },
+    ["Animal furs"] = { id = id.Obj.ARCH_MATERIAL_ANIMAL_FURS, sites = { "Infernal Source", "Stormguard", "Warforge" } },
+    ["Cadmium red"] = { id = id.Obj.ARCH_MATERIAL_CADMIUM_RED, sites = { "Infernal Source" } },
+    ["Chaotic brimstone"] = { id = id.Obj.ARCH_MATERIAL_CHAOTIC_BRIMSTONE, sites = { "Infernal Source", "Daemonheim" } },
+    ["Demonhide"] = { id = id.Obj.ARCH_MATERIAL_DEMONHIDE, sites = { "Infernal Source" } },
+    ["Eye of Dagon"] = { id = id.Obj.ARCH_MATERIAL_EYE_OF_DAGON, sites = { "Infernal Source", "Daemonheim" } },
+    ["Hellfire metal"] = { id = id.Obj.ARCH_MATERIAL_HELLFIRE_METAL, sites = { "Infernal Source" } },
     ["Leather scraps"] = {
-        id = 49452,
+        id = id.Obj.ARCH_MATERIAL_LEATHER_SCRAPS,
         sites = {
             "Infernal Source",
             "Everlight",
@@ -80,7 +80,7 @@ return {
         }
     },
     ["Orthenglass"] = {
-        id = 49454,
+        id = id.Obj.ARCH_MATERIAL_ORTHENGLASS,
         sites = {
             "Infernal Source",
             "Everlight",
@@ -90,14 +90,14 @@ return {
         }
     },
     -- Everlight
-    ["Cobalt blue"] = { id = 49486, sites = { "Everlight" } },
-    ["Everlight silvthril"] = { id = 49488, sites = { "Everlight" } },
-    ["Keramos"] = { id = 49490, sites = { "Everlight" } },
-    ["Star of Saradomin"] = { id = 49492, sites = { "Everlight" } },
-    ["White marble"] = { id = 49494, sites = { "Everlight" } },
+    ["Cobalt blue"] = { id = id.Obj.ARCH_MATERIAL_COBALT_BLUE, sites = { "Everlight" } },
+    ["Everlight silvthril"] = { id = id.Obj.ARCH_MATERIAL_EVERLIGHT_SILVTHRIL, sites = { "Everlight" } },
+    ["Keramos"] = { id = id.Obj.ARCH_MATERIAL_KERAMOS, sites = { "Everlight" } },
+    ["Star of Saradomin"] = { id = id.Obj.ARCH_MATERIAL_STAR_OF_SARADOMIN, sites = { "Everlight" } },
+    ["White marble"] = { id = id.Obj.ARCH_MATERIAL_WHITE_MARBLE, sites = { "Everlight" } },
     -- Senntisten
     ["Soapstone"] = {
-        id = 49458,
+        id = id.Obj.ARCH_MATERIAL_SOAPSTONE,
         sites = {
             "Senntisten",
             "Stormguard",
@@ -107,28 +107,28 @@ return {
         }
     },
     -- Stormguard
-    ["Aetherium alloy"] = { id = 49466, sites = { "Stormguard" } },
-    ["Armadylean yellow"] = { id = 49468, sites = { "Stormguard" } },
-    ["Quintessence"] = { id = 49470, sites = { "Stormguard" } },
-    ["Stormguard steel"] = { id = 49472, sites = { "Stormguard" } },
-    ["Wings of War"] = { id = 49474, sites = { "Stormguard" } },
+    ["Aetherium alloy"] = { id = id.Obj.ARCH_MATERIAL_AETHERIUM_ALLOY, sites = { "Stormguard" } },
+    ["Armadylean yellow"] = { id = id.Obj.ARCH_MATERIAL_ARMADYLEAN_YELLOW, sites = { "Stormguard" } },
+    ["Quintessence"] = { id = id.Obj.ARCH_MATERIAL_QUINTESSENCE, sites = { "Stormguard" } },
+    ["Stormguard steel"] = { id = id.Obj.ARCH_MATERIAL_STORMGUARD_STEEL, sites = { "Stormguard" } },
+    ["Wings of War"] = { id = id.Obj.ARCH_MATERIAL_WINGS_OF_WAR, sites = { "Stormguard" } },
     -- Daemonheim
-    ["Carbon black"] = { id = 50686, sites = { "Daemonheim", "Orthen" } },
-    ["Compass rose"] = { id = 50688, sites = { "Daemonheim", "Orthen" } },
-    ["Dragon metal"] = { id = 50690, sites = { "Daemonheim", "Orthen" } },
-    ["Felt"] = { id = 50692, sites = { "Daemonheim", "Orthen" } },
-    ["Orgone"] = { id = 50694, sites = { "Daemonheim", "Orthen" } },
+    ["Carbon black"] = { id = id.Obj.ARCH_MATERIAL_CARBON_BLACK, sites = { "Daemonheim", "Orthen" } },
+    ["Compass rose"] = { id = id.Obj.ARCH_MATERIAL_COMPASS_ROSE, sites = { "Daemonheim", "Orthen" } },
+    ["Dragon metal"] = { id = id.Obj.ARCH_MATERIAL_DRAGON_METAL, sites = { "Daemonheim", "Orthen" } },
+    ["Felt"] = { id = id.Obj.ARCH_MATERIAL_FELT, sites = { "Daemonheim", "Orthen" } },
+    ["Orgone"] = { id = id.Obj.ARCH_MATERIAL_ORGONE, sites = { "Daemonheim", "Orthen" } },
     -- Warforge
-    ["Fossilised bone"] = { id = 49448, sites = { "Warforge" } },
-    ["Malachite green"] = { id = 49476, sites = { "Warforge" } },
-    ["Mark of the Kyzaj"] = { id = 49478, sites = { "Warforge" } },
-    ["Vulcanised rubber"] = { id = 49480, sites = { "Warforge" } },
-    ["Warforged bronze"] = { id = 49482, sites = { "Warforge" } },
-    ["Yu'biusk clay"] = { id = 49484, sites = { "Warforge" } },
+    ["Fossilised bone"] = { id = id.Obj.ARCH_MATERIAL_FOSSILISED_BONE, sites = { "Warforge" } },
+    ["Malachite green"] = { id = id.Obj.ARCH_MATERIAL_MALACHITE_GREEN, sites = { "Warforge" } },
+    ["Mark of the Kyzaj"] = { id = id.Obj.ARCH_MATERIAL_MARK_OF_THE_KYZAJ, sites = { "Warforge" } },
+    ["Vulcanised rubber"] = { id = id.Obj.ARCH_MATERIAL_VULCANISED_RUBBER, sites = { "Warforge" } },
+    ["Warforged bronze"] = { id = id.Obj.ARCH_MATERIAL_WARFORGED_BRONZE, sites = { "Warforge" } },
+    ["Yu'biusk clay"] = { id = id.Obj.ARCH_MATERIAL_YUBIUSK_CLAY, sites = { "Warforge" } },
     -- Moonrise
-    ["Banded limestone"] = { id = 61707, sites = { "Moonrise" } },
-    ["Burnt umber"] = { id = 61699, sites = { "Moonrise" } },
-    ["Cashmere"] = { id = 61703, sites = { "Moonrise" } },
-    ["Ivory"] = { id = 61701, sites = { "Moonrise" } },
-    ["Triskelion"] = { id = 61705, sites = { "Moonrise" } },
+    ["Banded limestone"] = { id = id.Obj.ARCH_MATERIAL_BANDED_LIMESTONE, sites = { "Moonrise" } },
+    ["Burnt umber"] = { id = id.Obj.ARCH_MATERIAL_BURNT_UMBER, sites = { "Moonrise" } },
+    ["Cashmere"] = { id = id.Obj.ARCH_MATERIAL_CASHMERE, sites = { "Moonrise" } },
+    ["Ivory"] = { id = id.Obj.ARCH_MATERIAL_IVORY, sites = { "Moonrise" } },
+    ["Triskelion"] = { id = id.Obj.ARCH_MATERIAL_TRISKELION, sites = { "Moonrise" } },
 }

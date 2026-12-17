@@ -124,8 +124,8 @@ end
 
 -- These ship rewards arrive as objects rather than Ports stock variables.
 -- Their POP3 item IDs identify backpack gains even when item names differ.
-add("Gemstone kaseki", "ports", { "Ship Rewards" }, 33885)
-add("Tengu tsuba", "ports", { "Ship Rewards" }, 33878)
+add("Gemstone kaseki", "ports", { "Ship Rewards" }, id.Obj.POP3_MAGIC_WEAPON_COMPONENT)
+add("Tengu tsuba", "ports", { "Ship Rewards" }, id.Obj.POP3_MELEE_WEAPON_COMPONENT)
 
 -- Inventory deltas use object IDs, which avoid ambiguous display names.
 function catalog.findById(itemId)

@@ -5,6 +5,7 @@
 ### Changes
 
 - Moved Resource Tracker’s resource rows, count formatting, and panel window setup outside the shared UI component library so the library can be reused independently.
+- Tracked items use RuneScape’s object config names so the catalog can follow numeric ID changes when those names stay the same.
 
 ## 1.2.2
 
