@@ -158,6 +158,11 @@ function scrollView:BindWheel(component)
     bind(self.content)
 end
 
+-- Cancel input against a moving or repopulated list.
+function scrollView:cancelDrag()
+    dragCapture.cancel(self.grip)
+end
+
 -- Release the separate capture grip. The caller owns the viewport's parent.
 function scrollView:destroy()
     dragCapture.cancel(self.grip)
@@ -165,12 +170,16 @@ function scrollView:destroy()
     self.grip, self.hasGrip = nil, nil
 end
 
--- captureLayer is optional. isCaptureAttached can also gate input when an owner is replaced.
--- barBottomInset shortens the scrollbar only. onScroll runs after the offset changes.
+-- Create a viewport with an optional thumb capture layer. isCaptureAttached gates
+-- input when the owner is replaced. barBottomInset shortens only the scrollbar.
+-- virtual leaves row placement to the caller. onScroll runs after the offset changes.
+-- immediateWheel skips easing, and fullTrackPage moves a viewport height on track clicks.
+-- interceptInput disables clickthrough on the root. raiseCaptureOnDrag raises the capture layer.
 function scrollView.new(parent, options, captureLayer, isCaptureAttached)
     local root = ui.Layer.new(parent)
     root:SetPos(options.x or 0, options.y or 0)
     root:SetSize(options.width, options.height)
+    if options.interceptInput then root.clickthrough = false end
     local viewport = ui.Layer.new(root)
     local content = ui.Layer.new(viewport, 0)
     local bar = ui.Layer.new(root)
@@ -207,7 +216,12 @@ function scrollView.new(parent, options, captureLayer, isCaptureAttached)
             return true
         end
         if not dragCapture.isActive(view.grip) then
-            view.wheelTarget = clampPosition(view, (view.wheelTarget or view.scrollY) + delta * step)
+            local position = (view.wheelTarget or view.scrollY) + delta * step
+            if options.immediateWheel then
+                view:SetScrollPosition(position)
+            else
+                view.wheelTarget = clampPosition(view, position)
+            end
         end
         return false
     end
@@ -236,7 +250,7 @@ function scrollView.new(parent, options, captureLayer, isCaptureAttached)
     -- Scroll by a page in the direction of the track click.
     track:Subscribe(ui.Hook.ONCLICK, function(_, _, y)
         if canScroll(view) then
-            local page = math.max(step, root.height - step)
+            local page = options.fullTrackPage and root.height or math.max(step, root.height - step)
             view:ScrollBy(y + arrowHeight < thumb.y and -page or page)
         end
         return false
@@ -250,6 +264,7 @@ function scrollView.new(parent, options, captureLayer, isCaptureAttached)
         dragCapture.bind(grip, view.hasGrip, function()
             if not canGrab(view) then return end
             view.wheelTarget = nil
+            if options.raiseCaptureOnDrag then captureLayer:MoveToFront() end
             local start = view.scrollY
             local ratio = (view.contentHeight - root.height) / view.thumbTravel
             return function(_, dy)

@@ -6,8 +6,9 @@ local hoverGraceTicks = 3
 local logicTick = 0
 local hoverExpires = {}
 
--- The owner supplies attachment checks because the client can replace its UI.
-function compactTooltip.new(parent, isAttached)
+-- Create a tooltip for an owner that can detect replacement by the client.
+-- Set dismissWhenTargetUnavailable to hide immediately when the target becomes hidden or the layer detaches.
+function compactTooltip.new(parent, isAttached, options)
     local layer = ui.Layer.new(parent, parent.categoryID < 0 and 0 or nil)
     layer.hidden = true
     layer.clickthrough = true
@@ -36,7 +37,8 @@ function compactTooltip.new(parent, isAttached)
     label.alignVertical = ui.AlignMode.CENTRE
     label.clickthrough = true
     return setmetatable({
-        parent = parent, layer = layer, label = label, isAttached = isAttached
+        parent = parent, layer = layer, label = label, isAttached = isAttached,
+        dismissWhenTargetUnavailable = options and options.dismissWhenTargetUnavailable,
     }, compactTooltip)
 end
 
@@ -166,8 +168,16 @@ end
 function compactTooltip.update()
     logicTick = logicTick + 1
     for tooltip, expires in pairs(hoverExpires) do
-        if logicTick >= expires then tooltip:hide() end
+        if logicTick >= expires or (tooltip.dismissWhenTargetUnavailable
+            and (not tooltip.isAttached() or not tooltip.target.visibleGlobal)) then
+            tooltip:hide()
+        end
     end
+end
+
+-- Dismiss every active tooltip, such as when the client loses focus.
+function compactTooltip.hideAll()
+    for tooltip in pairs(hoverExpires) do tooltip:hide() end
 end
 
 -- Remove the expiry and destroy the layer if its owner still exists.

@@ -89,7 +89,7 @@ local titlelessBorders = {
 
 -- The tiles have transparent margins. Start the backdrop inside the artwork
 -- with a small overlap so no flat fill extends beyond the visible rim.
-local function addBackdrop(frame, style)
+local function addBackdrop(frame, style, backgroundSpriteId, decorations)
     local inset = borderWidth - 2
     local fill = ui.Rectangle.new(frame)
     fill:SetPos(inset, inset)
@@ -101,20 +101,23 @@ local function addBackdrop(frame, style)
     local texture = ui.Sprite.new(frame)
     texture:SetPos(inset, inset)
     texture:SetSize(-2 * inset, -2 * inset, 1, 1)
-    texture.spriteID = id.Sprite[style.backgroundSprite]
+    texture.spriteID = backgroundSpriteId or id.Sprite[style.backgroundSprite]
     texture.rgba = 0xFFFFFFFF
     texture.isTiling = true
     texture.clickthrough = true
+    decorations[#decorations + 1] = fill
+    decorations[#decorations + 1] = texture
 end
 
 -- Fixed-size corners and side caps meet the repeating tiles at the rim.
-local function addBorder(frame, style, border)
+local function addBorder(frame, style, border, decorations)
     -- Make a non-interactive border piece using the current style tint.
     local function sprite(spriteName, parent)
         local part = ui.Sprite.new(parent or frame)
         part.spriteID = id.Sprite[spriteName]
         if style.borderTint then part.rgba = style.borderTint end
         part.clickthrough = true
+        decorations[#decorations + 1] = part
         return part
     end
 
@@ -227,12 +230,13 @@ local function newFrame(parent, options, style, border, onClose)
     frame.clickthrough = false
     local hasTitleBar = options.titleBar ~= false
     local topInset = hasTitleBar and headerHeight or borderWidth
+    local decorations = {}
     if options.drawBackdrop then
         options.drawBackdrop(frame, borderWidth - 2, hasTitleBar and (style.headerTileHeight or headerHeight) or topInset)
     else
-        addBackdrop(frame, style)
+        addBackdrop(frame, style, options.backgroundSpriteId, decorations)
     end
-    addBorder(frame, style, border)
+    addBorder(frame, style, border, decorations)
 
     if hasTitleBar then
         local title = ui.Text.new(frame)
@@ -252,7 +256,7 @@ local function newFrame(parent, options, style, border, onClose)
         closeIcon = addClose(frame, style, closeY, onClose)
         topInset = math.max(topInset, closeY + closeIconSize + closeIconInset)
     end
-    return frame, closeIcon, topInset
+    return frame, closeIcon, topInset, decorations
 end
 
 -- Keep a coordinate or size inside the host bounds.
@@ -277,7 +281,8 @@ local function layout(window, x, y)
     if frame.x ~= x or frame.y ~= y then frame:SetPos(x, y) end
     if frame.width ~= width or frame.height ~= height then frame:SetSize(width, height) end
     local closeClearance = window.closeIcon and headerHeight or 0
-    placeGrip(window.moveGrip, x, y, math.max(1, width - closeClearance), window.dragHeight)
+    local dragHeight = window.dragAnywhere and height or window.dragHeight
+    placeGrip(window.moveGrip, x, y, math.max(1, width - closeClearance), dragHeight)
     placeGrip(window.resizeGrip, x + width - resizeGripSize, y + height - resizeGripSize,
         resizeGripSize, resizeGripSize)
 end
@@ -286,6 +291,13 @@ end
 function modal:update()
     if not self.isAttached() or self.surface.width <= 0 or self.surface.height <= 0 then return end
     layout(self, self.frame.x, self.frame.y)
+end
+
+-- Fade the built-in backdrop and trim of an attached window, from 0 to 1.
+function modal:setDecorationOpacity(opacity)
+    for _, part in ipairs(self.decorations) do
+        part.alpha = opacity
+    end
 end
 
 -- Raise the containing tool first when this window is an owned dialog.
@@ -337,9 +349,11 @@ end
 -- units. Optional x and y are host-relative. Minimum dimensions default to
 -- the initial dimensions. Style defaults to "legacy" and can be "stone".
 -- titleBar = false selects a titleless border with a drag strip on the top rim.
+-- dragAnywhere = true covers the frame with the move grip for display-only windows.
 -- closeButton = false hides the close control. It is shown by default and
 -- hides the window before onClose. Set resizable = false for a fixed-size frame.
--- drawBackdrop receives the frame, inner overlap inset, and backdrop's top inset.
+-- backgroundSpriteId overrides the built-in tile. drawBackdrop takes precedence and
+-- receives the frame, inner overlap inset, and backdrop's top inset.
 -- mountUnderlay(surface) can return an input layer behind the frame.
 -- raiseHost() can bring the containing tool forward when the window is raised.
 -- Mount content on frame at contentTop or below. Use surface for screen-layer input grips.
@@ -358,6 +372,7 @@ function modal.new(host, options)
     local window = setmetatable({
         surface = surface, isAttached = attachment.track(surface), isOpen = false,
         dragHeight = hasTitleBar and headerHeight or borderWidth,
+        dragAnywhere = options.dragAnywhere == true,
         width = math.max(options.width, minWidth), height = math.max(options.height, minHeight),
         raiseHost = options.raiseHost,
     }, modal)
@@ -371,8 +386,9 @@ function modal.new(host, options)
             if options.onClose then options.onClose(window) end
         end
     end
-    local frame, closeIcon, contentTop = newFrame(surface, options, style, border, onClose)
+    local frame, closeIcon, contentTop, decorations = newFrame(surface, options, style, border, onClose)
     window.frame, window.closeIcon, window.contentTop = frame, closeIcon, contentTop
+    window.decorations = decorations
 
     -- Keep the grips beside the frame so they can receive input outside it.
     local moveGrip = ui.Layer.new(surface)

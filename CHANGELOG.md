@@ -5,6 +5,8 @@
 ### Changes
 
 - Moved Resource Tracker’s resource rows, count formatting, and panel window setup outside the shared UI component library so the library can be reused independently.
+- Aligned the shared windows, tooltips, controls, and scrolling with the other plugins while retaining tracker layouts and input field styling.
+- Count, goal, and CSV export fields now use RSUI's standard input style by default.
 - Tracked items use RuneScape’s object config names so the catalog can follow numeric ID changes when those names stay the same.
 
 ## 1.2.2
