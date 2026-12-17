@@ -10,6 +10,7 @@
 - Tracked items use RuneScape’s object config names so the catalog can follow numeric ID changes when those names stay the same.
 - Changed background sprites for the modal windows.
 - The Settings cog in the Plugin Hub footer now uses RuneScape’s button frame.
+- Removed the log message printed when Resource Tracker starts.
 
 ### Additions
 

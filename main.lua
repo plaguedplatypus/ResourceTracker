@@ -123,5 +123,3 @@ if inGame then
     panel.refresh()
     overlay.refresh()
 end
-
-log("Resource Tracker v1.2.2 enabled.")
