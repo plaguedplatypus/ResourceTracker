@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
 ### Changes
 
@@ -8,11 +8,6 @@
 - Aligned the shared windows, tooltips, controls, and scrolling with the other plugins while retaining tracker layouts and input field styling.
 - Count, goal, and CSV export fields now use RSUI's standard input style by default.
 - Tracked items use RuneScape’s object config names so the catalog can follow numeric ID changes when those names stay the same.
-
-## 1.2.2
-
-### Changes
-
 - Changed background sprites for the modal windows.
 - The Settings cog in the Plugin Hub footer now uses RuneScape’s button frame.
 
