@@ -12,7 +12,7 @@ Only supported gains are counted on the ordinary resource tabs. They start recor
 
 Open Resource Tracker from its tab in the game's Plugin Hub. Open Settings with the Tools icon in the bottom-right corner.
 
-In Settings, **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. On clients with ribbon placement options, it works with **Top**, **Left**, and **Right**. The ribbon returns when you leave the page. Under **Display**, turn on **Show items overlay** to see tracker items anywhere in-game.
+In Settings, **Hide Plugin Hub ribbon** gives the tracker more room while its Hub page is visible. On clients with ribbon placement options, it works with **Top**, **Left**, and **Right**. The ribbon returns when you leave the page. Under **Overlay**, turn on **Show items overlay** to see tracker items anywhere in-game.
 
 Gather a supported resource to add a row with its name, icon, and count. If the game does not provide an item icon, the tracker shows the related skill icon.
 
@@ -65,9 +65,9 @@ There you can choose which skill tabs appear and whether to show item icons, goa
 
 With **Show goals** on, goal progress appears as text by default. In **Settings → Display**, enable **Show goal progress bars** to add a thin bar below each goal. Then enable **Hide goal progress text** to show only the bar. Bars turn gold when you reach the goal. These options apply to the tracker, including Ports, and the items overlay.
 
-In **Settings → Display**, use **Overlay items** to pick **Recent Items** (the default) or **Pinned Items**. Pin resources from their expanded tracker rows. The overlay stays hidden in Pinned Items mode until a visible resource is pinned. This choice is saved per character.
+In **Settings → Overlay**, use **Overlay items** to pick **Recent Items** (the default) or **Pinned Items**. Pin resources from their expanded tracker rows. The overlay stays hidden in Pinned Items mode until a visible resource is pinned. This choice is saved per character.
 
-Set **Overlay rows** to any value from 1 to 10. The default is 7. Enable **Show overlay backdrop** to use the **Backdrop opacity** slider. The backdrop ranges from transparent at 0% to solid black at 100% and defaults to 25%.
+Set **Overlay rows** to any value from 1 to 10. The default is 7. Enable **Show overlay background** to use the **Background opacity** slider. The background ranges from transparent at 0% to solid black at 100% and defaults to 25%.
 
 To remove every tracker row for one skill, select **Clear** beside that skill and then **Confirm**. This leaves session totals and daily history intact.
 

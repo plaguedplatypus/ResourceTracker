@@ -11,6 +11,7 @@
 - Changed background sprites for the modal windows.
 - The Settings cog in the Plugin Hub footer now uses RuneScape’s button frame.
 - Removed the log message printed when Resource Tracker starts.
+- Overlay controls now have their own **Overlay** section below **Display** in Settings.
 
 ### Additions
 

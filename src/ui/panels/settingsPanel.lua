@@ -1,4 +1,4 @@
--- Presents display settings, skill controls, and saved profile actions.
+-- Presents display and overlay settings, skill controls, and saved profile actions.
 local catalog = require("src/catalog/resourceCatalog")
 local decisions = require("src/tracking/counting")
 local persistence = require("src/storage/persistence")
@@ -118,20 +118,20 @@ local function build()
         { text = "Show <col=66D97A>+</col> on gains", value = "showGainPlus",
             selected = settings.showGainPlus ~= false },
         { text = "Show Artefacts", value = "showArtefacts",
-            selected = settings.showArtefacts ~= false },
-        { text = "Show items overlay", value = "showOverlay",
-            selected = settings.showOverlay == true }
+            selected = settings.showArtefacts ~= false }
     }
     local hubChoices = {
         { text = "Hide Plugin Hub ribbon", value = "hidePluginHubRibbon",
             selected = settings.hidePluginHubRibbon == true }
     }
     local controlsY = 24
-    local hintY = controlsY + #displayChoices * 22
-    local overlayModeY = hintY + 22
+    local overlayTitleY = controlsY + #displayChoices * 22 + 6
+    local overlayControlsY = overlayTitleY + 20
+    local hintY = overlayControlsY + 22
+    local rowsY = hintY + 22
+    local overlayModeY = rowsY + 24
     local backdropY = overlayModeY + 24
-    local rowsY = backdropY + 22 + 4
-    local opacityY = rowsY + 24
+    local opacityY = backdropY + 22 + 4
     local sliderY = opacityY + 20
     local sliderHeight = 22
     local hubTitleY = math.max(controlsY + #choices * 22, sliderY + sliderHeight + 4) + 6
@@ -212,29 +212,13 @@ local function build()
         x = rightX, y = controlsY, width = columnWidth,
         onChange = changeDisplay
     })
+
+    title(view.content, "OVERLAY", rightX, overlayTitleY, columnWidth)
+    controls.checks(view.content, {
+        { text = "Show items overlay", value = "showOverlay", selected = settings.showOverlay == true }
+    }, { x = rightX, y = overlayControlsY, width = columnWidth, onChange = changeDisplay })
     local hintInset = 22
     note(view.content, "Shift+drag to move Overlay.", rightX + hintInset, hintY, columnWidth - hintInset)
-    local overlayLabelWidth = 100
-    note(view.content, "Overlay items", rightX, overlayModeY + 2, overlayLabelWidth)
-    overlayPicker = picker.new(view.content, surface, queue, {
-        x = rightX + overlayLabelWidth, y = overlayModeY, width = columnWidth - overlayLabelWidth, height = 22,
-        entries = {
-            { text = "Recent Items", value = "recent" },
-            { text = "Pinned Items", value = "pinned" }
-        },
-        selectedIndex = settings.overlayMode == "pinned" and 2 or 1,
-        isAttached = isAttached, extendBelowWindow = true, dismissArea = root,
-        -- Save the mode for the character whose Settings view opened the list.
-        onSelect = function(mode)
-            if state.getGeneration() ~= generation then return end
-            state.setSetting("overlayMode", mode)
-            armedSkill, profileAction, needsBuild = nil, nil, true
-        end
-    })
-    controls.checks(view.content, {
-        { text = "Show overlay backdrop", value = "showOverlayBackdrop",
-            selected = settings.showOverlayBackdrop == true }
-    }, { x = rightX, y = backdropY, width = columnWidth, onChange = changeDisplay })
 
     local rowLimits = persistence.overlayRows
     local rows = settings.overlayRows or rowLimits.default
@@ -260,9 +244,31 @@ local function build()
         { x = rightX + 155, y = rowsY, width = 28, height = 20,
             disabled = rows == rowLimits.max })
 
+    local overlayLabelWidth = 100
+    note(view.content, "Overlay items", rightX, overlayModeY + 2, overlayLabelWidth)
+    overlayPicker = picker.new(view.content, surface, queue, {
+        x = rightX + overlayLabelWidth, y = overlayModeY, width = columnWidth - overlayLabelWidth, height = 22,
+        entries = {
+            { text = "Recent Items", value = "recent" },
+            { text = "Pinned Items", value = "pinned" }
+        },
+        selectedIndex = settings.overlayMode == "pinned" and 2 or 1,
+        isAttached = isAttached, extendBelowWindow = true, dismissArea = root,
+        -- Save the mode for the character whose Settings view opened the list.
+        onSelect = function(mode)
+            if state.getGeneration() ~= generation then return end
+            state.setSetting("overlayMode", mode)
+            armedSkill, profileAction, needsBuild = nil, nil, true
+        end
+    })
+    controls.checks(view.content, {
+        { text = "Show overlay background", value = "showOverlayBackdrop",
+            selected = settings.showOverlayBackdrop == true }
+    }, { x = rightX, y = backdropY, width = columnWidth, onChange = changeDisplay })
+
     local opacityLimits = persistence.overlayBackdropOpacity
     local opacity = settings.overlayBackdropOpacity or opacityLimits.default
-    note(view.content, "Backdrop opacity", rightX, opacityY, columnWidth - 42)
+    note(view.content, "Background opacity", rightX, opacityY, columnWidth - 42)
     local opacityValue = note(view.content, opacity .. "%", rightX + columnWidth - 42, opacityY, 42)
     opacityValue.alignHorizontal = ui.AlignMode.BOTTOMRIGHT
     local pendingOpacity
